@@ -51,6 +51,7 @@ chown -R root:root "$APP" "$ETC" "$STATE" "$LOG" "$WWW"
 echo "==> application code -> $APP"
 install -m 644 "$SRC/server/preview_common.py"  "$APP/preview_common.py"
 install -m 644 "$SRC/server/preview_archive.py" "$APP/preview_archive.py"
+install -m 644 "$SRC/server/preview_auth.py"    "$APP/preview_auth.py"
 install -m 644 "$SRC/server/preview_api.py"     "$APP/preview_api.py"
 install -m 644 "$SRC/server/reaper.py"          "$APP/reaper.py"
 

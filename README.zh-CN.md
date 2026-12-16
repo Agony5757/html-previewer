@@ -17,7 +17,9 @@ https://preview.example.com/{hash}/{topic}/index.html
 > 代码里不写死任何个人信息。
 
 ## 功能特性
-- **不可猜测的 URL** = 唯一的访问控制（能力 URL，无需登录）。
+- **不可猜测的 URL** = 公开预览的唯一访问控制（能力 URL）。
+- **Gitea 管理登录** —— 管理页与 CLI 均支持 OAuth + PKCE，提供用户白名单、
+  HttpOnly 会话以及可撤销的 `pv_…` CLI 令牌。
 - **支持文件夹** —— 可发布整个目录、一个 `.zip`，或单个 `.html`。
 - **同名更新（默认）** —— 当一个名字（`topic`）对应的预览**仍在线且未过期**时，
   再次以该名字发布会**原地覆盖并保持同一个 URL**（过期时间重置），因此你可以只分享
@@ -34,10 +36,10 @@ https://preview.example.com/{hash}/{topic}/index.html
 - **过期** —— 过期后在线副本被删除、磁盘被回收（每小时的 reaper）；任何错误/过期
   的 URL 都返回自定义 **404**。
 - **相对链接可用** —— 内容以普通目录树的形式提供。
-- **管理员首页** —— 站点根路径（`/`）是一个小型后台：粘贴 API 密钥即可列出你的
-  **在线**与**已过期**预览页面（中英双语）。
+- **管理员首页** —— 站点根路径（`/`）是中英双语后台，支持预览过期管理、CLI
+  令牌管理、Gitea 登录以及 API 密钥备用入口。
 - **可选的自动归档** —— 每次发布都可追加提交到 Git 仓库（只增不删）。
-- **API 密钥** —— 用于发布，以及列出预览的*真实*目录。
+- **灵活的管理鉴权** —— 兼容旧 API 密钥、Gitea 会话和可撤销的 CLI 令牌。
 - 自给自足：**仅依赖 Python 标准库**，无任何外部运行时依赖。
 
 ## 部署 —— 三选一（`deploy/install.sh <mode>`）
@@ -83,10 +85,18 @@ docker compose logs | grep 'API key'
 卷中。可在 `docker-compose.yml`（或 `.env`）里设置固定的 `PREVIEW_API_KEY`，以避免
 自动生成。
 
-## API 密钥 —— 你的管理凭证
-**`PREVIEW_API_KEY` 是所有特权操作的唯一凭证**：发布、删除、列出预览的真实目录，
-以及登录管理员首页。**请妥善保存**——任何人拿到它都能发布和管理预览。它只在安装时
-显示一次，并以 `0600` 权限保存在服务配置里；它绝不会出现在 URL 或日志中。
+## 管理凭证 —— Gitea + API 密钥
+推荐通过 **Gitea OAuth** 登录管理端。在 Gitea 创建 OAuth2 应用，回调地址填写
+`https://preview.example.com/_api/auth/gitea/callback`，然后配置
+`PREVIEW_GITEA_URL`、`PREVIEW_GITEA_CLIENT_ID`、`PREVIEW_GITEA_CLIENT_SECRET` 和
+`PREVIEW_GITEA_ALLOWED_USERS`。白名单中的 Gitea 用户共享全部预览的管理权限
+（单租户模型）；移除用户后，其已有会话和令牌也会失效。浏览器会话使用 HttpOnly、
+Secure（HTTPS）、SameSite=Lax cookie。CLI 浏览器登录会取得可撤销的 `pv_…` 令牌；
+sqlite 只保存凭证哈希，认证响应使用 `Cache-Control: no-store`。
+
+旧 **`PREVIEW_API_KEY` 仍保留用于自动化和迁移**：发布、删除、列出预览的真实目录，
+以及手动登录管理页。任何拿到它的人都能管理全部预览。它只在安装时显示一次，并以
+`0600` 权限保存在服务配置里，不会出现在 URL 或日志中。
 
 **忘了，或想轮换它？** 没有找回途径——在配置里设置新值并重启服务：
 
@@ -100,13 +110,12 @@ docker compose logs | grep 'API key'
 这样 `preview-publish.sh`（以及管理员页面）才能继续工作。
 
 ## 管理员首页
-站点根路径（例如 `https://preview.example.com/`）提供一个小型**管理后台**。粘贴
-API 密钥即可列出你的**在线**与**已过期 / 失效**预览页面（名称、链接、创建/过期时间
-+ 剩余时间、大小、文件数、是否已归档、状态），并带有中/EN 语言切换。每一行都带有
-一键过期控制：**延期30天** 为在线预览延长有效期，**立即过期** 立刻回收该预览，
-**续期7天** 让已过期的预览重新上线（若内容已被回收，则从 git 归档中恢复）。该密钥是管理
-凭证，仅保存在当前浏览器标签页（`sessionStorage`）；点 **Forget（清除）** 即可清掉。
-没有有效密钥时，后台不会泄露任何信息。
+站点根路径（例如 `https://preview.example.com/`）提供中英双语**管理后台**。使用
+Gitea 登录后，可查看**在线**与**已过期 / 失效**预览（名称、链接、创建/过期时间 +
+剩余时间、大小、文件数、是否已归档、状态），管理 CLI 令牌或退出登录。预览操作包括
+**延期30天**、**立即过期** 和 **续期7天**（需要时从 git 归档恢复）。折叠的手动 API
+密钥入口用于兼容旧访问方式，手动凭证仅保存在当前浏览器标签页（`sessionStorage`）。
+后台数据需要有效的旧密钥、Gitea 会话或 `pv_…` 令牌。
 
 ## 客户端用法
 在 `~/.config/preview/config` 里设置 `PREVIEW_API_KEY`（以及可选的
@@ -133,10 +142,16 @@ curl -H "X-API-Key: $KEY" -H "X-Topic: my-report" -H "X-Days: 14" \
 （`pip install html-previewer`）或直接从仓库安装（`pip install ./client`），
 提供 `preview-publish` 命令和一个精简库：
 ```bash
-preview-publish --base https://preview.example.com --key $KEY --save-config
+preview-publish login --base-url https://preview.example.com  # 浏览器 + Gitea
 preview-publish ./site/ my-site 14        # 与 shell 客户端相同的用法
 preview-publish --list / --delete <hash>  # 另有 --info、--expiry、--open、--json
+preview-publish login status              # 查看身份并验证令牌
+# 无浏览器 / 手动备用方式：
+preview-publish login --base-url https://preview.example.com --no-browser
+preview-publish login --base-url https://preview.example.com --api-key $KEY
 ```
+浏览器流程通过 loopback 回调和一次性授权码取得可撤销的 `pv_…` 令牌并保存。
+shell 客户端的 `login` 命令会转发给 Python 客户端，并读取同一份配置。
 ```python
 from html_previewer import PreviewClient
 c = PreviewClient("https://preview.example.com", api_key=key)
@@ -152,6 +167,14 @@ print(c.publish("./site", topic="my-site", expiry="14")["url"])
 | 方法 | 路径 | 鉴权 | 用途 |
 |---|---|---|---|
 | GET | `/_api/health` | 否 | 存活检查 |
+| GET | `/_api/auth/session` | 可选 | 认证配置与当前身份 |
+| GET | `/_api/auth/gitea/login` | 否 | 发起网页 Gitea OAuth |
+| GET | `/_api/auth/gitea/callback` | OAuth state | 完成网页 / CLI OAuth |
+| GET | `/_api/auth/cli/login` | 否 | 通过 loopback 回调发起 CLI OAuth |
+| POST | `/_api/auth/exchange` | 一次性 code | 签发可撤销的 `pv_…` CLI 令牌 |
+| POST | `/_api/auth/logout` | 会话 | 删除网页会话 |
+| GET | `/_api/auth/tokens` | Gitea | 列出当前用户的 CLI 令牌 |
+| POST | `/_api/auth/tokens/{id}/revoke` | Gitea | 撤销 CLI 令牌 |
 | POST | `/_api/publish` | 是 | 请求体 = 原始 zip 或 html；参数 `topic`、`days`、`ttl`、`type`、`new`、`dry_run`（查询串或 `X-…` 头）。同 `topic` 且在线未过期的预览会被原地更新（除非 `new=1`）；已过期的名字得到新 URL。`ttl`（秒）覆盖 `days`。`dry_run=1` 只预测。 |
 | GET | `/_api/check` | 是 | 预演：发布 `topic`（参数 `topic`、`new`）会原地更新还是新建 URL？不改变任何东西。 |
 | GET | `/_api/list[?all=1]` | 是 | 列出真实预览 |
@@ -213,4 +236,5 @@ systemctl start preview-reaper.service     # 按需运行 reaper
 `PREVIEW_API_KEY`、`PREVIEW_BIND`、`PREVIEW_PORT`、`PREVIEW_PUBLIC_HOST`、
 `PREVIEW_PUBLIC_SCHEME`、`PREVIEW_SERVE_STATIC`、`PREVIEW_LIVE_ROOT`、
 `PREVIEW_STATE_DIR`、`PREVIEW_STATIC_DIR`、`PREVIEW_DEFAULT_DAYS`、
-`PREVIEW_MAX_DAYS`，以及 `PREVIEW_GIT_*` 归档设置。
+`PREVIEW_MAX_DAYS`、`PREVIEW_GITEA_*` / `PREVIEW_AUTH_SESSION_DAYS` 管理认证设置，
+以及 `PREVIEW_GIT_*` 归档设置。

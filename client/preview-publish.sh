@@ -17,12 +17,23 @@
 #   preview-publish.sh --list                     # list your live previews
 #   preview-publish.sh --list-all                 # include expired/deleted
 #   preview-publish.sh --delete <hash>            # reclaim a preview now
+#   preview-publish.sh login [--base-url URL]     # Gitea login via Python client
+#   preview-publish.sh login status               # show identity + token state
 #
 # Config (env or ~/.config/preview/config):
 #   PREVIEW_API_BASE   default https://preview.example.com
 #   PREVIEW_API_KEY    required
 #   PREVIEW_NEW=1      force a new URL instead of same-name update (optional)
 set -euo pipefail
+
+if [[ "${1:-}" == "login" ]]; then
+  shift
+  if command -v preview-publish >/dev/null 2>&1; then
+    exec preview-publish login "$@"
+  fi
+  echo "Gitea login requires the Python client: python3 -m pip install html-previewer" >&2
+  exit 1
+fi
 
 CFG="${HOME}/.config/preview/config"
 [[ -f "$CFG" ]] && . "$CFG"

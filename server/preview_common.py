@@ -42,6 +42,23 @@ API_KEY = os.environ.get("PREVIEW_API_KEY", "")
 PUBLIC_HOST = os.environ.get("PREVIEW_PUBLIC_HOST", "preview.example.com")
 PUBLIC_SCHEME = os.environ.get("PREVIEW_PUBLIC_SCHEME", "https")
 
+# Optional Gitea OAuth for the shared admin UI and browser-assisted CLI login.
+GITEA_URL = os.environ.get("PREVIEW_GITEA_URL", "").rstrip("/")
+GITEA_CLIENT_ID = os.environ.get("PREVIEW_GITEA_CLIENT_ID", "")
+GITEA_CLIENT_SECRET = os.environ.get("PREVIEW_GITEA_CLIENT_SECRET", "")
+GITEA_ALLOWED_USERS = frozenset(
+    u.strip().lower()
+    for u in os.environ.get("PREVIEW_GITEA_ALLOWED_USERS", "").split(",")
+    if u.strip()
+)
+AUTH_SESSION_DAYS = int(os.environ.get("PREVIEW_AUTH_SESSION_DAYS", "7"))
+GITEA_OAUTH_REQUESTED = any((
+    GITEA_URL, GITEA_CLIENT_ID, GITEA_CLIENT_SECRET, GITEA_ALLOWED_USERS,
+))
+GITEA_ENABLED = all((
+    GITEA_URL, GITEA_CLIENT_ID, GITEA_CLIENT_SECRET, GITEA_ALLOWED_USERS,
+))
+
 # Git archive config (pluggable; archiving is skipped entirely when disabled).
 # Previews are pushed to a Gitea/Git repo as an append-only archive.
 GIT_ENABLED = os.environ.get("PREVIEW_GIT_ENABLED", "0") == "1"
@@ -128,10 +145,54 @@ def _migrate(conn: sqlite3.Connection) -> None:
     if "updated_at" not in cols:
         conn.execute("ALTER TABLE previews ADD COLUMN updated_at INTEGER")
         conn.execute("UPDATE previews SET updated_at=created_at WHERE updated_at IS NULL")
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS auth_sessions (
+            token_hash TEXT PRIMARY KEY,
+            gitea_id   TEXT NOT NULL,
+            login      TEXT NOT NULL,
+            name       TEXT NOT NULL DEFAULT '',
+            avatar_url TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS auth_tokens (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            token_hash  TEXT NOT NULL UNIQUE,
+            name        TEXT NOT NULL DEFAULT '',
+            gitea_id    TEXT NOT NULL,
+            login       TEXT NOT NULL,
+            display_name TEXT NOT NULL DEFAULT '',
+            avatar_url  TEXT NOT NULL DEFAULT '',
+            created_at  INTEGER NOT NULL,
+            last_used_at INTEGER,
+            revoked_at  INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS idx_auth_tokens_user
+            ON auth_tokens (gitea_id, revoked_at);
+        """
+    )
+
+
+def validate_auth_config() -> None:
+    """Reject partial OAuth configuration instead of silently disabling auth."""
+    if GITEA_OAUTH_REQUESTED and not GITEA_ENABLED:
+        raise ValueError(
+            "Gitea OAuth requires PREVIEW_GITEA_URL, PREVIEW_GITEA_CLIENT_ID, "
+            "PREVIEW_GITEA_CLIENT_SECRET and PREVIEW_GITEA_ALLOWED_USERS"
+        )
+    if GITEA_ENABLED and not GITEA_URL.startswith(("http://", "https://")):
+        raise ValueError("PREVIEW_GITEA_URL must start with http:// or https://")
+    if AUTH_SESSION_DAYS < 1:
+        raise ValueError("PREVIEW_AUTH_SESSION_DAYS must be at least 1")
+
+
+def public_base() -> str:
+    return f"{PUBLIC_SCHEME}://{PUBLIC_HOST}"
 
 
 def public_url(h: str, topic: str) -> str:
-    return f"{PUBLIC_SCHEME}://{PUBLIC_HOST}/{h}/{topic}/index.html"
+    return f"{public_base()}/{h}/{topic}/index.html"
 
 
 def row_to_dict(row: sqlite3.Row) -> dict:

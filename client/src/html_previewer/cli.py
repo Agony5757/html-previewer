@@ -3,6 +3,10 @@
 Mirrors the interface of the classic ``client/preview-publish.sh`` so muscle
 memory carries over, and adds the remaining API endpoints (--info, --expiry,
 --health, --save-config) plus --open and --json.
+
+``login`` starts a browser-assisted Gitea OAuth flow. A loopback callback
+receives a one-time code and exchanges it for a revocable preview token; only
+a verified token is saved. Manual API keys remain available for automation.
 """
 from __future__ import annotations
 
@@ -15,8 +19,10 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__
+from .auth import browser_login
 from .client import PreviewClient, PreviewError, parse_expiry
-from .config import resolve, save_config
+from .config import (ENV_BASE, ENV_KEY, default_config_path, load_config,
+                     resolve, save_config)
 
 PROG = "preview-publish"
 
@@ -86,6 +92,8 @@ examples:
   preview-publish --list
   preview-publish --delete <hash>
   preview-publish --expiry <hash> --action extend --days 30
+  preview-publish login                    # authorize with Gitea in a browser
+  preview-publish login status             # show identity and validate the token
 """
     ap = argparse.ArgumentParser(
         prog=PROG,
@@ -179,9 +187,159 @@ def _print_preview(p: dict, title: str) -> None:
           f"({_fmt_remaining(p.get('seconds_remaining'))})")
 
 
+# ---- login subcommand -----------------------------------------------------
+
+def _print_err(msg: str) -> None:
+    print(f"{PROG}: {msg}", file=sys.stderr)
+
+
+def _prompt_base_url() -> str:
+    return input("Base URL (e.g. https://preview.example.com): ").strip()
+
+
+def _build_login_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog=f"{PROG} login",
+        description="Authorize with Gitea in a browser and save a revocable "
+                    "preview token. Use --api-key for manual credentials.",
+    )
+    ap.add_argument("--base-url", metavar="URL", help="API base URL")
+    ap.add_argument("--api-key", metavar="KEY",
+                    help="manual API key or existing pv_ token (requires --base-url)")
+    ap.add_argument("--no-browser", action="store_true",
+                    help="print the authorization URL without opening a browser")
+    ap.add_argument("--timeout", type=float, default=600,
+                    help="seconds to wait for authorization (default: 600)")
+    ap.add_argument("--key-name", help="token name shown in the admin UI")
+    ap.add_argument("--config", metavar="FILE",
+                    help="config file path (default: platform config dir)")
+    return ap
+
+
+def _build_login_status_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog=f"{PROG} login status",
+        description="Show the resolved identity and validate the credential.",
+    )
+    ap.add_argument("--config", metavar="FILE",
+                    help="config file path (default: platform config dir)")
+    return ap
+
+
+def _warn_env_shadow() -> None:
+    names = [n for n in (ENV_BASE, ENV_KEY) if os.environ.get(n)]
+    if names:
+        print(f"note: {' and '.join(names)} set in the environment take "
+              f"precedence over the saved config file", file=sys.stderr)
+
+
+def _login_status(config_path: str | None) -> int:
+    path = (Path(config_path) if config_path is not None
+            else default_config_path())
+    cfg = resolve(config_path=path)
+    file_cfg = load_config(path)
+
+    base_src = ("environment" if os.environ.get(ENV_BASE)
+                else "config file" if file_cfg.get(ENV_BASE) else "built-in default")
+    key_src = ("environment" if os.environ.get(ENV_KEY)
+               else "config file" if file_cfg.get(ENV_KEY) else None)
+
+    print(f"config:    {path}")
+    print(f"base url:  {cfg['base']} ({base_src})")
+    print(f"api key:   set ({key_src})" if key_src else "api key:   not set")
+
+    if not cfg["key"]:
+        _print_err(f"not logged in: no API key configured — run `{PROG} login` first")
+        return 1
+    try:
+        status = PreviewClient(cfg["base"], api_key=cfg["key"], timeout=15).auth_session()
+    except (PreviewError, ValueError) as e:
+        _print_err(f"login status: cannot validate {cfg['base']}: {e}")
+        return 1
+    if not status.get("authenticated"):
+        _print_err("login status: credential is invalid, revoked, or no longer allowed")
+        return 1
+    user = status.get("user") or {}
+    print(f"identity:  {user.get('name') or user.get('login')} "
+          f"(@{user.get('login')}, {user.get('auth_type')})")
+    print(f"server:    {cfg['base']} is alive")
+    return 0
+
+
+def _manual_login(base: str, key: str, config_path: str | None) -> int:
+    base, key = base.strip(), key.strip()
+    if not base.startswith(("http://", "https://")):
+        _print_err("login failed: base URL must start with http:// or https://")
+        return 2
+    if not key:
+        _print_err("login failed: API key is empty")
+        return 1
+    base = base.rstrip("/")
+    client = PreviewClient(base, api_key=key, timeout=15)
+    try:
+        client.health()
+        status = client.auth_session()
+    except (PreviewError, ValueError) as e:
+        _print_err(f"login failed: {e}")
+        return 1
+    if not status.get("authenticated"):
+        _print_err("login failed: invalid, revoked, or disallowed credential")
+        return 1
+    path = save_config(base=base, key=key, path=config_path)
+    user = status.get("user") or {}
+    print(f"login ok: {user.get('login')} @ {base}")
+    print(f"saved config to {path}")
+    _warn_env_shadow()
+    return 0
+
+
+def _cmd_login(rest: list[str]) -> int:
+    if rest and rest[0] == "status":
+        args = _build_login_status_parser().parse_args(rest[1:])
+        return _login_status(args.config)
+    args = _build_login_parser().parse_args(rest)
+    if args.api_key is not None:
+        if not args.base_url:
+            _print_err("--api-key requires --base-url for manual login")
+            return 2
+        return _manual_login(args.base_url, args.api_key, args.config)
+
+    path = Path(args.config) if args.config is not None else default_config_path()
+    file_cfg = load_config(path)
+    base = (args.base_url or os.environ.get(ENV_BASE)
+            or file_cfg.get(ENV_BASE) or "")
+    if not base:
+        print("Browser login — Ctrl+C or Ctrl+D to cancel.")
+        try:
+            base = _prompt_base_url()
+        except KeyboardInterrupt:
+            _print_err("login canceled")
+            return 130
+        except EOFError:
+            _print_err("login canceled: no input")
+            return 1
+    try:
+        result = browser_login(base, open_browser=not args.no_browser,
+                               timeout=args.timeout, key_name=args.key_name)
+    except (PreviewError, ValueError) as e:
+        _print_err(f"login failed: {e}")
+        return 1
+    token = result["api_key"]
+    user = result.get("user") or {}
+    normalized_base = result.get("base_url", base.rstrip("/"))
+    saved = save_config(base=normalized_base, key=token, path=path)
+    print(f"login ok: {user.get('login')} @ {normalized_base}")
+    print(f"saved config to {saved}")
+    _warn_env_shadow()
+    return 0
+
+
 # ---- command ------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:]) if argv is None else list(argv)
+    if argv and argv[0] == "login":
+        return _cmd_login(argv[1:])
     args = _build_parser().parse_args(argv)
 
     if args.expiry and not args.action:

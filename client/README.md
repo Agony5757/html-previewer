@@ -19,16 +19,31 @@ This installs the `preview-publish` command (alias: `html-previewer`).
 
 ## Configure
 
-Point the client at your server once:
+The recommended login opens your browser for **Gitea OAuth**. The CLI starts a
+random loopback listener, receives a one-time authorization code, exchanges it
+for a revocable `pv_…` token, verifies the identity, and only then saves config:
 
 ```bash
-preview-publish --base https://preview.example.com --key YOUR_API_KEY --save-config
+preview-publish login --base-url https://preview.example.com
+preview-publish login --base-url https://preview.example.com --no-browser
+preview-publish login status        # show identity + validate the token
 ```
 
-Or just export the variables: `PREVIEW_API_BASE` and `PREVIEW_API_KEY`
-(equivalently, put `PREVIEW_API_KEY=…` lines in the config file —
-`~/.config/preview/config` on Linux/macOS, `%APPDATA%\preview\config` on
-Windows; the same shell-style file the bash client reads).
+Use `--key-name` to label the token in the admin UI, `--timeout` to change the
+wait, and `--config` to select another config file. The web admin can revoke
+individual CLI tokens; revocation and allowlist removal take effect on the next
+API call. The bash client's `login` command delegates here and shares the config.
+
+For legacy automation, manual credentials remain available (the base URL is
+required with `--api-key`):
+
+```bash
+preview-publish login --base-url https://preview.example.com --api-key YOUR_API_KEY
+```
+
+Alternatively, export `PREVIEW_API_BASE` and `PREVIEW_API_KEY`, or put them in
+`~/.config/preview/config` on Linux/macOS and `%APPDATA%\preview\config` on
+Windows (the same shell-style file the bash client reads).
 
 ## Use
 

@@ -8,23 +8,27 @@
 <title>Preview Admin</title>
 <style>
 :root { color-scheme: light dark; }
-* { box-sizing: border-box; }
+* { box-sizing:border-box; }
 body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI",
   Roboto, Helvetica, Arial, sans-serif; background:#0b0d10; color:#e6e8eb; }
-main { max-width: 1040px; margin: 0 auto; padding: 32px 18px 64px; }
+main { max-width:1040px; margin:0 auto; padding:32px 18px 64px; }
 header { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
-h1 { font-size: 20px; font-weight: 700; margin: 0; flex:1; }
+h1 { font-size:20px; font-weight:700; margin:0; flex:1; }
 .sub { color:#7a8290; font-size:13px; margin:0 0 22px; }
-button { font: inherit; cursor:pointer; border:1px solid #2a323b; background:#161a1f;
-  color:#e6e8eb; padding:8px 14px; border-radius:8px; }
-button:hover { border-color:#3a82f6; color:#9cc4ff; }
+button,.button { font:inherit; cursor:pointer; border:1px solid #2a323b; background:#161a1f;
+  color:#e6e8eb; padding:8px 14px; border-radius:8px; text-decoration:none; display:inline-block; }
+button:hover,.button:hover { border-color:#3a82f6; color:#9cc4ff; }
 button.ghost { background:transparent; padding:6px 10px; font-size:13px; }
 .login { display:flex; flex-wrap:wrap; gap:10px; align-items:center;
   background:#11151a; border:1px solid #1e242b; border-radius:12px; padding:16px; }
 input[type=password] { flex:1; min-width:220px; font:inherit; padding:9px 12px;
   border-radius:8px; border:1px solid #2a323b; background:#0b0d10; color:#e6e8eb; }
+details { flex-basis:100%; } summary { cursor:pointer; color:#9aa3af; font-size:13px; }
+.manual-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
 .hint { flex-basis:100%; color:#7a8290; font-size:12px; margin-top:2px; }
 .error { flex-basis:100%; color:#ff6b6b; font-size:13px; min-height:0; }
+.account { display:flex; align-items:center; gap:9px; color:#9aa3af; font-size:13px; }
+.avatar { width:28px; height:28px; border-radius:50%; background:#2a323b; }
 .summary { display:flex; flex-wrap:wrap; gap:14px; align-items:center;
   margin:24px 0 10px; color:#9aa3af; font-size:13px; }
 .summary .pill { background:#161a1f; border:1px solid #1e242b; border-radius:999px;
@@ -35,15 +39,14 @@ h2 { font-size:15px; font-weight:600; margin:26px 0 10px; }
 h2 .n { color:#7a8290; font-weight:400; }
 table { width:100%; border-collapse:collapse; font-size:13px;
   border:1px solid #1e242b; border-radius:10px; overflow:hidden; }
-th, td { text-align:left; padding:9px 12px; border-top:1px solid #161b21;
+th,td { text-align:left; padding:9px 12px; border-top:1px solid #161b21;
   vertical-align:top; word-break:break-word; }
 th { background:#11151a; color:#8a93a0; font-weight:600; font-size:12px;
   text-transform:uppercase; letter-spacing:.03em; border-top:none; }
 tr:hover td { background:#0e1216; }
 td a { color:#9cc4ff; text-decoration:none; }
 td a:hover { text-decoration:underline; }
-.name { font-weight:600; }
-.muted { color:#7a8290; }
+.name { font-weight:600; } .muted { color:#7a8290; }
 .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px;
   border:1px solid #2a323b; }
 .badge.live { color:#7ee787; border-color:#234430; background:#0f1c14; }
@@ -56,262 +59,188 @@ button.act { font-size:12px; padding:4px 9px; margin:2px 3px 2px 0; }
 button.act.danger:hover { border-color:#ff6b6b; color:#ff8787; }
 td.actions { white-space:nowrap; }
 footer { color:#5c636e; font-size:12px; margin-top:30px; text-align:center; }
-@media (max-width:640px){ th.hide, td.hide { display:none; } }
+@media (max-width:640px){ th.hide,td.hide { display:none; } }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <h1 id="t-title">Preview Admin</h1>
-    <button class="ghost" id="lang">中文</button>
-  </header>
+  <header><h1 id="t-title">Preview Admin</h1><button class="ghost" id="lang">中文</button></header>
   <p class="sub" id="t-sub">Active &amp; expired preview pages</p>
 
-  <div class="login">
-    <input type="password" id="token" autocomplete="current-password" />
-    <button id="load">Load</button>
-    <button class="ghost" id="forget">Forget</button>
-    <div class="hint" id="t-hint"></div>
-    <div class="error" id="err"></div>
-  </div>
+  <section class="login" id="auth-panel">
+    <a class="button" id="gitea-login" href="/_api/auth/gitea/login" hidden>Sign in with Gitea</a>
+    <div class="account" id="account" hidden>
+      <img class="avatar" id="avatar" alt="" hidden><span id="username"></span>
+      <button class="ghost" id="logout" hidden>Logout</button>
+    </div>
+    <details id="manual">
+      <summary id="t-manual">Use an API key</summary>
+      <div class="manual-row">
+        <input type="password" id="token" autocomplete="current-password">
+        <button id="load">Load</button><button class="ghost" id="forget">Forget</button>
+      </div>
+    </details>
+    <div class="hint" id="t-hint"></div><div class="error" id="err"></div>
+  </section>
 
   <div id="results" hidden>
     <div class="summary">
       <span class="pill"><span id="t-active-l">Active</span>: <b id="n-active">0</b></span>
       <span class="pill"><span id="t-expired-l">Expired</span>: <b id="n-expired">0</b></span>
-      <span class="grow"></span>
-      <span class="muted" id="updated"></span>
+      <span class="grow"></span><span class="muted" id="updated"></span>
       <button class="ghost" id="refresh">Refresh</button>
     </div>
-
     <h2><span id="t-active-h">Active</span> <span class="n">(<span id="n-active2">0</span>)</span></h2>
     <div id="tbl-active"></div>
-
     <h2><span id="t-expired-h">Expired / inactive</span> <span class="n">(<span id="n-expired2">0</span>)</span></h2>
     <div id="tbl-expired"></div>
   </div>
 
-  <footer id="t-foot">Token is the sole admin credential — keep it safe.</footer>
+  <section id="token-results" hidden>
+    <h2 id="t-tokens">CLI tokens</h2><div id="tbl-tokens"></div>
+  </section>
+  <footer id="t-foot">Gitea identities and revocable CLI tokens protect this admin UI.</footer>
 </main>
-
 <script>
 "use strict";
 const I18N = {
   en: {
-    title:"Preview Admin", sub:"Active & expired preview pages",
-    tokenPh:"API token (admin credential)",
-    load:"Load", forget:"Forget", refresh:"Refresh",
-    hint:"This token is the sole admin credential — keep it safe. It is kept only in this browser tab (sessionStorage).",
-    invalid:"Invalid token or request failed.",
+    title:"Preview Admin", sub:"Active & expired preview pages", gitea:"Sign in with Gitea",
+    manual:"Use an API key", tokenPh:"API token or pv_… CLI token", load:"Load", forget:"Forget",
+    refresh:"Refresh", logout:"Logout", hint:"Gitea is the recommended sign-in. Manual credentials stay only in this browser tab.",
+    invalid:"Authentication failed or the request could not be completed.",
     activeL:"Active", expiredL:"Expired", activeH:"Active", expiredH:"Expired / inactive",
-    cName:"Name", cLink:"Link", cCreated:"Created", cExpires:"Expires",
-    cSize:"Size", cFiles:"Files", cArch:"Archived", cStatus:"Status", cActions:"Actions",
-    open:"open", copy:"copy", copied:"copied", none:"(none)",
-    extend:"Extend 30d", expire:"Expire now", renew:"Renew 7d",
-    confirmExpire:"Expire this preview now? Its live copy is reclaimed immediately (kept in the git archive if enabled).",
-    actionFail:"Action failed",
-    updated:"updated", left:"left", expiredW:"expired",
-    pending:"expired (awaiting reclaim)", deleted:"deleted",
-    foot:"The token is the sole admin credential — keep it safe.",
+    cName:"Name", cLink:"Link", cCreated:"Created", cExpires:"Expires", cSize:"Size",
+    cFiles:"Files", cArch:"Archived", cStatus:"Status", cActions:"Actions", open:"open",
+    copy:"copy", copied:"copied", none:"(none)", extend:"Extend 30d", expire:"Expire now",
+    renew:"Renew 7d", confirmExpire:"Expire this preview now? Its live copy is reclaimed immediately (kept in the git archive if enabled).",
+    actionFail:"Action failed", updated:"updated", left:"left", expiredW:"expired",
+    pending:"expired (awaiting reclaim)", deleted:"deleted", tokens:"CLI tokens",
+    tokenName:"Name", tokenCreated:"Created", tokenUsed:"Last used", never:"never", revoke:"Revoke",
+    foot:"Gitea identities and revocable CLI tokens protect this admin UI.",
   },
   zh: {
-    title:"预览管理后台", sub:"在线与已过期的预览页面",
-    tokenPh:"API 令牌（管理凭证）",
-    load:"加载", forget:"清除", refresh:"刷新",
-    hint:"该令牌是唯一的管理凭证，请妥善保存。仅保存在当前浏览器标签页（sessionStorage）。",
-    invalid:"令牌无效或请求失败。",
-    activeL:"在线", expiredL:"已过期", activeH:"在线页面", expiredH:"已过期 / 失效",
-    cName:"名称", cLink:"链接", cCreated:"创建时间", cExpires:"过期时间",
-    cSize:"大小", cFiles:"文件数", cArch:"已归档", cStatus:"状态", cActions:"操作",
-    open:"打开", copy:"复制", copied:"已复制", none:"（无）",
-    extend:"延期30天", expire:"立即过期", renew:"续期7天",
+    title:"预览管理后台", sub:"在线与已过期的预览页面", gitea:"使用 Gitea 登录",
+    manual:"使用 API 密钥", tokenPh:"API 令牌或 pv_… CLI 令牌", load:"加载", forget:"清除",
+    refresh:"刷新", logout:"退出", hint:"推荐使用 Gitea 登录。手动凭证仅保存在当前浏览器标签页。",
+    invalid:"认证失败或请求无法完成。", activeL:"在线", expiredL:"已过期", activeH:"在线页面",
+    expiredH:"已过期 / 失效", cName:"名称", cLink:"链接", cCreated:"创建时间", cExpires:"过期时间",
+    cSize:"大小", cFiles:"文件数", cArch:"已归档", cStatus:"状态", cActions:"操作", open:"打开",
+    copy:"复制", copied:"已复制", none:"（无）", extend:"延期30天", expire:"立即过期", renew:"续期7天",
     confirmExpire:"立即过期该预览？在线副本会被立刻回收（若已启用 Git 归档则保留在归档中）。",
-    actionFail:"操作失败",
-    updated:"更新于", left:"剩余", expiredW:"已过期",
-    pending:"已过期（待回收）", deleted:"已删除",
-    foot:"令牌是唯一的管理凭证，请妥善保存。",
+    actionFail:"操作失败", updated:"更新于", left:"剩余", expiredW:"已过期",
+    pending:"已过期（待回收）", deleted:"已删除", tokens:"CLI 令牌", tokenName:"名称",
+    tokenCreated:"创建时间", tokenUsed:"最后使用", never:"从未", revoke:"撤销",
+    foot:"Gitea 身份与可撤销的 CLI 令牌用于保护管理后台。",
   }
 };
-const TOKEN_KEY = "preview_admin_token";
-const LANG_KEY = "preview_admin_lang";
-let lang = localStorage.getItem(LANG_KEY) ||
-  ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
-let lastItems = null;
-
-const $ = (id) => document.getElementById(id);
-const t = (k) => (I18N[lang][k] ?? I18N.en[k] ?? k);
-
-function fmtSize(n) {
-  n = Number(n) || 0; let f = n;
-  for (const u of ["B","KB","MB","GB","TB"]) {
-    if (f < 1024 || u === "TB") return u === "B" ? `${Math.round(f)} B` : `${f.toFixed(1)} ${u}`;
-    f /= 1024;
-  }
-}
-function fmtTime(ts) {
-  if (!ts) return "—";
-  try { return new Date(ts * 1000).toLocaleString(); } catch { return String(ts); }
-}
-function fmtRemaining(sec) {
-  sec = Number(sec) || 0;
-  if (sec <= 0) return t("expiredW");
-  const d = Math.floor(sec/86400), h = Math.floor((sec%86400)/3600),
-        m = Math.floor((sec%3600)/60);
-  if (d) return `${d}d ${h}h ${t("left")}`;
-  if (h) return `${h}h ${m}m ${t("left")}`;
-  if (m) return `${m}m ${t("left")}`;
-  return `${sec}s ${t("left")}`;
-}
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, c =>
-    ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
-}
-
+const TOKEN_KEY = "preview_admin_token", LANG_KEY = "preview_admin_lang";
+let lang = localStorage.getItem(LANG_KEY) || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+let authState = {authenticated:false, gitea_enabled:false};
+let manualToken = "", lastItems = null;
+const $ = id => document.getElementById(id);
+const t = key => (I18N[lang][key] ?? I18N.en[key] ?? key);
+function esc(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmtSize(n) { n=Number(n)||0; let f=n; for (const u of ["B","KB","MB","GB","TB"]) { if(f<1024||u==="TB") return u==="B"?`${Math.round(f)} B`:`${f.toFixed(1)} ${u}`; f/=1024; } }
+function fmtTime(ts) { if(!ts) return "—"; try { return new Date(ts*1000).toLocaleString(); } catch { return String(ts); } }
+function fmtRemaining(sec) { sec=Number(sec)||0; if(sec<=0)return t("expiredW"); const d=Math.floor(sec/86400),h=Math.floor((sec%86400)/3600),m=Math.floor((sec%3600)/60); if(d)return `${d}d ${h}h ${t("left")}`; if(h)return `${h}h ${m}m ${t("left")}`; if(m)return `${m}m ${t("left")}`; return `${sec}s ${t("left")}`; }
 function applyStaticI18n() {
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
   $("lang").textContent = lang === "zh" ? "EN" : "中文";
-  $("t-title").textContent = t("title");
-  $("t-sub").textContent = t("sub");
-  $("token").placeholder = t("tokenPh");
-  $("load").textContent = t("load");
-  $("forget").textContent = t("forget");
-  $("refresh").textContent = t("refresh");
-  $("t-hint").textContent = t("hint");
-  $("t-active-l").textContent = t("activeL");
-  $("t-expired-l").textContent = t("expiredL");
-  $("t-active-h").textContent = t("activeH");
-  $("t-expired-h").textContent = t("expiredH");
-  $("t-foot").textContent = t("foot");
+  for (const [id,key] of [["t-title","title"],["t-sub","sub"],["gitea-login","gitea"],["t-manual","manual"],["load","load"],["forget","forget"],["refresh","refresh"],["logout","logout"],["t-hint","hint"],["t-active-l","activeL"],["t-expired-l","expiredL"],["t-active-h","activeH"],["t-expired-h","expiredH"],["t-tokens","tokens"],["t-foot","foot"]]) $(id).textContent=t(key);
+  $("token").placeholder=t("tokenPh");
 }
-
-function statusBadge(p) {
-  if (p.status === "deleted") return `<span class="badge deleted">${t("deleted")}</span>`;
-  if (p.status === "live" && p.expired)
-    return `<span class="badge expired">${t("pending")}</span>`;
-  if (p.status === "live") return `<span class="badge live">live</span>`;
-  return `<span class="badge expired">${esc(p.status)}</span>`;
+async function request(url, options={}) {
+  const method=options.method||"GET", headers={...(options.headers||{})};
+  if(method!=="GET"&&method!=="HEAD") headers["X-Requested-With"]="XMLHttpRequest";
+  if(manualToken) headers["X-API-Key"]=manualToken;
+  const response=await fetch(url,{...options,method,headers,credentials:"same-origin",cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) { const error=new Error(data.error||response.status); error.status=response.status; throw error; }
+  return data;
 }
-
-function renderTable(items, isActive) {
-  if (!items.length) return `<div class="empty">${t("none")}</div>`;
-  const head = `<tr>
-    <th>${t("cName")}</th>
-    <th>${t("cLink")}</th>
-    <th class="hide">${t("cCreated")}</th>
-    <th>${t("cExpires")}</th>
-    <th class="hide">${t("cSize")}</th>
-    <th class="hide">${t("cFiles")}</th>
-    <th>${t("cArch")}</th>
-    ${isActive ? "" : `<th>${t("cStatus")}</th>`}
-    <th>${t("cActions")}</th>
-  </tr>`;
-  const rows = items.map(p => {
-    const link = isActive
-      ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${t("open")}</a>
-         <button class="ghost copy" data-url="${esc(p.url)}">${t("copy")}</button>`
-      : `<span class="muted">${t("expiredW")}</span>`;
-    const expCell = isActive
-      ? `${fmtTime(p.expires_at)}<br><span class="muted">${fmtRemaining(p.seconds_remaining)}</span>`
-      : `${fmtTime(p.expires_at)}`;
-    const arch = p.archived ? `<span class="yes">✓</span>` : `<span class="no">–</span>`;
-    const actions = isActive
-      ? `<button class="ghost act" data-act="extend" data-hash="${esc(p.hash)}">${t("extend")}</button>
-         <button class="ghost act danger" data-act="expire" data-hash="${esc(p.hash)}">${t("expire")}</button>`
-      : `<button class="ghost act" data-act="renew" data-hash="${esc(p.hash)}">${t("renew")}</button>`;
-    return `<tr>
-      <td class="name">${esc(p.topic)}</td>
-      <td>${link}</td>
-      <td class="hide muted">${fmtTime(p.created_at)}</td>
-      <td>${expCell}</td>
-      <td class="hide">${fmtSize(p.size_bytes)}</td>
-      <td class="hide">${esc(p.file_count)}</td>
-      <td>${arch}</td>
-      ${isActive ? "" : `<td>${statusBadge(p)}</td>`}
-      <td class="actions">${actions}</td>
-    </tr>`;
+function renderAuth() {
+  const user=authState.user;
+  $("gitea-login").hidden=!authState.gitea_enabled||authState.authenticated;
+  $("account").hidden=!authState.authenticated;
+  $("manual").hidden=authState.authenticated&&user&&user.auth_type==="session";
+  $("logout").hidden=!user||user.auth_type!=="session";
+  $("results").hidden=!authState.authenticated;
+  $("token-results").hidden=!user||user.auth_type!=="session";
+  if(user) {
+    $("username").textContent=user.name?`${user.name} (@${user.login})`:`@${user.login}`;
+    if(user.avatar_url) { $("avatar").src=user.avatar_url; $("avatar").hidden=false; } else $("avatar").hidden=true;
+  }
+}
+async function loadTokens() {
+  if(!authState.user||authState.user.auth_type!=="session") return;
+  try {
+    const data=await request("/_api/auth/tokens"), tokens=data.tokens||[];
+    $("tbl-tokens").innerHTML=tokens.length?`<table><tr><th>${t("tokenName")}</th><th>${t("tokenCreated")}</th><th>${t("tokenUsed")}</th><th></th></tr>${tokens.map(k=>`<tr><td class="name">${esc(k.name)}</td><td class="muted">${fmtTime(k.created_at)}</td><td class="muted">${k.last_used_at?fmtTime(k.last_used_at):t("never")}</td><td><button class="ghost act danger" data-revoke="${k.id}">${t("revoke")}</button></td></tr>`).join("")}</table>`:`<div class="empty">${t("none")}</div>`;
+  } catch(e) { $("err").textContent=e.message; }
+}
+async function loadPreviews() {
+  if(!authState.authenticated) return;
+  try {
+    const data=await request("/_api/list?all=1"); lastItems=data.previews||[]; render(); $("err").textContent="";
+  } catch(e) { if(e.status===401) clearAuth(); $("err").textContent=t("invalid"); }
+}
+async function refreshAuth() {
+  try {
+    authState=await request("/_api/auth/session"); renderAuth();
+    await Promise.all([loadPreviews(),loadTokens()]);
+  } catch(e) { $("err").textContent=t("invalid"); }
+}
+async function manualLogin() {
+  const token=$("token").value.trim(); if(!token)return;
+  manualToken=token; $("err").textContent="";
+  try {
+    authState=await request("/_api/auth/session");
+    if(!authState.authenticated) throw new Error("invalid credential");
+    sessionStorage.setItem(TOKEN_KEY,token); renderAuth(); await loadPreviews();
+  } catch(e) { manualToken=""; authState={authenticated:false,gitea_enabled:authState.gitea_enabled}; renderAuth(); $("err").textContent=t("invalid"); }
+}
+function clearAuth() {
+  authState={authenticated:false,gitea_enabled:authState.gitea_enabled}; lastItems=null; renderAuth();
+}
+function statusBadge(p) { if(p.status==="deleted")return `<span class="badge deleted">${t("deleted")}</span>`; if(p.status==="live"&&p.expired)return `<span class="badge expired">${t("pending")}</span>`; if(p.status==="live")return `<span class="badge live">live</span>`; return `<span class="badge expired">${esc(p.status)}</span>`; }
+function renderTable(items,isActive) {
+  if(!items.length)return `<div class="empty">${t("none")}</div>`;
+  const rows=items.map(p=>{
+    const link=isActive?`<a href="${esc(p.url)}" target="_blank" rel="noopener">${t("open")}</a> <button class="ghost copy" data-url="${esc(p.url)}">${t("copy")}</button>`:`<span class="muted">${t("expiredW")}</span>`;
+    const actions=isActive?`<button class="ghost act" data-act="extend" data-hash="${esc(p.hash)}">${t("extend")}</button><button class="ghost act danger" data-act="expire" data-hash="${esc(p.hash)}">${t("expire")}</button>`:`<button class="ghost act" data-act="renew" data-hash="${esc(p.hash)}">${t("renew")}</button>`;
+    return `<tr><td class="name">${esc(p.topic)}</td><td>${link}</td><td class="hide muted">${fmtTime(p.created_at)}</td><td>${fmtTime(p.expires_at)}${isActive?`<br><span class="muted">${fmtRemaining(p.seconds_remaining)}</span>`:""}</td><td class="hide">${fmtSize(p.size_bytes)}</td><td class="hide">${esc(p.file_count)}</td><td>${p.archived?'<span class="yes">✓</span>':'<span class="no">–</span>'}</td>${isActive?"":`<td>${statusBadge(p)}</td>`}<td class="actions">${actions}</td></tr>`;
   }).join("");
-  return `<table>${head}${rows}</table>`;
+  return `<table><tr><th>${t("cName")}</th><th>${t("cLink")}</th><th class="hide">${t("cCreated")}</th><th>${t("cExpires")}</th><th class="hide">${t("cSize")}</th><th class="hide">${t("cFiles")}</th><th>${t("cArch")}</th>${isActive?"":`<th>${t("cStatus")}</th>`}<th>${t("cActions")}</th></tr>${rows}</table>`;
 }
-
 function render() {
-  if (!lastItems) return;
-  const active = lastItems
-    .filter(p => p.status === "live" && !p.expired)
-    .sort((a, b) => a.expires_at - b.expires_at);
-  const expired = lastItems
-    .filter(p => !(p.status === "live" && !p.expired))
-    .sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
-  $("n-active").textContent = $("n-active2").textContent = active.length;
-  $("n-expired").textContent = $("n-expired2").textContent = expired.length;
-  $("tbl-active").innerHTML = renderTable(active, true);
-  $("tbl-expired").innerHTML = renderTable(expired, false);
-  $("updated").textContent = `${t("updated")} ${new Date().toLocaleTimeString()}`;
-  $("results").hidden = false;
+  if(!lastItems)return;
+  const active=lastItems.filter(p=>p.status==="live"&&!p.expired).sort((a,b)=>a.expires_at-b.expires_at);
+  const expired=lastItems.filter(p=>!(p.status==="live"&&!p.expired)).sort((a,b)=>(b.created_at||0)-(a.created_at||0));
+  $("n-active").textContent=$("n-active2").textContent=active.length;
+  $("n-expired").textContent=$("n-expired2").textContent=expired.length;
+  $("tbl-active").innerHTML=renderTable(active,true); $("tbl-expired").innerHTML=renderTable(expired,false);
+  $("updated").textContent=`${t("updated")} ${new Date().toLocaleTimeString()}`;
 }
-
-async function load() {
-  const token = $("token").value.trim();
-  $("err").textContent = "";
-  if (!token) return;
-  try {
-    const r = await fetch("/_api/list?all=1", { headers: { "X-API-Key": token } });
-    if (!r.ok) throw new Error(r.status);
-    const data = await r.json();
-    sessionStorage.setItem(TOKEN_KEY, token);
-    lastItems = data.previews || [];
-    render();
-  } catch (e) {
-    $("err").textContent = t("invalid");
-    $("results").hidden = true;
-  }
+async function doAction(hash,act) {
+  if(!hash||!act)return; if(act==="expire"&&!confirm(t("confirmExpire")))return;
+  const days=act==="extend"?30:(act==="renew"?7:0);
+  try { await request(`/_api/expiry/${encodeURIComponent(hash)}?action=${encodeURIComponent(act)}${days?`&days=${days}`:""}`,{method:"POST"}); await loadPreviews(); }
+  catch(e) { alert(`${t("actionFail")}: ${e.message}`); }
 }
-
-async function doAction(hash, act) {
-  if (!hash || !act) return;
-  const token = ($("token").value || sessionStorage.getItem(TOKEN_KEY) || "").trim();
-  if (!token) return;
-  if (act === "expire" && !confirm(t("confirmExpire"))) return;
-  const days = act === "extend" ? 30 : (act === "renew" ? 7 : 0);
-  try {
-    let url = `/_api/expiry/${encodeURIComponent(hash)}?action=${encodeURIComponent(act)}`;
-    if (days) url += `&days=${days}`;
-    const r = await fetch(url, { method: "POST", headers: { "X-API-Key": token } });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok || !data.ok) throw new Error((data && data.error) || r.status);
-    await load();
-  } catch (e) {
-    alert(`${t("actionFail")}: ${e && e.message ? e.message : e}`);
-  }
-}
-
-document.addEventListener("click", (e) => {
-  const a = e.target.closest("[data-act]");
-  if (a) { doAction(a.dataset.hash, a.dataset.act); return; }
-  const b = e.target.closest(".copy");
-  if (b) {
-    navigator.clipboard?.writeText(b.dataset.url);
-    const o = b.textContent; b.textContent = t("copied");
-    setTimeout(() => { b.textContent = o; }, 1200);
-  }
+document.addEventListener("click",async e=>{
+  const action=e.target.closest("[data-act]"); if(action){doAction(action.dataset.hash,action.dataset.act);return;}
+  const copy=e.target.closest(".copy"); if(copy){navigator.clipboard?.writeText(copy.dataset.url);copy.textContent=t("copied");setTimeout(()=>copy.textContent=t("copy"),1200);return;}
+  const revoke=e.target.closest("[data-revoke]"); if(revoke){try{await request(`/_api/auth/tokens/${revoke.dataset.revoke}/revoke`,{method:"POST"});await loadTokens();}catch(err){$("err").textContent=err.message;}}
 });
-$("lang").addEventListener("click", () => {
-  lang = lang === "zh" ? "en" : "zh";
-  localStorage.setItem(LANG_KEY, lang);
-  applyStaticI18n();
-  render();
-});
-$("load").addEventListener("click", load);
-$("refresh").addEventListener("click", load);
-$("token").addEventListener("keydown", (e) => { if (e.key === "Enter") load(); });
-$("forget").addEventListener("click", () => {
-  sessionStorage.removeItem(TOKEN_KEY);
-  $("token").value = ""; lastItems = null;
-  $("results").hidden = true; $("err").textContent = "";
-});
-
-applyStaticI18n();
-const saved = sessionStorage.getItem(TOKEN_KEY);
-if (saved) { $("token").value = saved; load(); }
+$("lang").addEventListener("click",()=>{lang=lang==="zh"?"en":"zh";localStorage.setItem(LANG_KEY,lang);applyStaticI18n();render();renderAuth();});
+$("load").addEventListener("click",manualLogin); $("refresh").addEventListener("click",loadPreviews);
+$("token").addEventListener("keydown",e=>{if(e.key==="Enter")manualLogin();});
+$("forget").addEventListener("click",()=>{sessionStorage.removeItem(TOKEN_KEY);$("token").value="";manualToken="";clearAuth();});
+$("logout").addEventListener("click",async()=>{try{await request("/_api/auth/logout",{method:"POST"});}catch{}clearAuth();});
+applyStaticI18n(); renderAuth();
+const saved=sessionStorage.getItem(TOKEN_KEY);
+refreshAuth().finally(()=>{if(!authState.authenticated&&saved){$("token").value=saved;manualLogin();}});
 </script>
 </body>
 </html>

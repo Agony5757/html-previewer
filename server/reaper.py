@@ -4,7 +4,7 @@
 Run periodically by a systemd timer. For every 'live' preview whose expiry has
 passed it removes the local directory under LIVE_ROOT (reclaiming cloud disk)
 and marks it 'expired'. The git archive (if any) is never touched. It also
-retries any git pushes that are still pending.
+retries any git pushes that are still pending and removes expired auth sessions.
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import shutil
 import time
 
 import preview_archive
+import preview_auth
 import preview_common as C
 
 
@@ -64,6 +65,7 @@ def reap() -> dict:
             )
             reclaimed.append({"hash": h, "topic": row["topic"], "freed_bytes": row["size_bytes"]})
         conn.commit()
+        preview_auth.cleanup(conn, now)
     finally:
         conn.close()
 

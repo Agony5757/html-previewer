@@ -161,6 +161,9 @@ class PreviewClient:
     def health(self) -> dict:
         return self._request("GET", "/_api/health")
 
+    def auth_session(self) -> dict:
+        return self._request("GET", "/_api/auth/session")
+
     def check(self, topic: str, new: bool = False) -> dict:
         """Dry-run: would publishing this topic update in place or create a new URL?"""
         self._require_key()

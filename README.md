@@ -17,7 +17,9 @@ https://preview.example.com/{hash}/{topic}/index.html
 > environment variables — no personal values are baked into the code.
 
 ## Features
-- **Unguessable URL** = the only access control (capability URL; no login).
+- **Unguessable URL** = the only access control for public previews (capability URL).
+- **Gitea admin login** — OAuth + PKCE for the dashboard and browser-assisted CLI,
+  with an explicit user allowlist, HttpOnly sessions and revocable `pv_…` CLI tokens.
 - **Folders welcome** — publish a whole directory, a `.zip`, or a single `.html`.
 - **Same-name update (default)** — re-publishing under a name (`topic`) that is
   still live **and not past its expiry** overwrites it in place and **keeps the
@@ -38,10 +40,10 @@ https://preview.example.com/{hash}/{topic}/index.html
 - **Expiry** — after expiry the live copy is deleted and disk reclaimed (hourly
   reaper); any wrong/expired URL returns a custom **404**.
 - **Relative links work** — content is served from a normal directory tree.
-- **Admin homepage** — the site root (`/`) is a small dashboard: paste the API
-  key to list your **active** and **expired** preview pages (bilingual 中/EN).
+- **Admin homepage** — the site root (`/`) is a bilingual dashboard for preview
+  expiry controls and CLI-token management, with Gitea sign-in and an API-key fallback.
 - **Optional auto-archive** of each publish to a Git repo (append-only).
-- **API key** for publishing and for listing the *real* directory of previews.
+- **Flexible management auth** — legacy API keys, Gitea sessions and revocable CLI tokens.
 - Self-contained: **stdlib-only Python**, no external runtime dependencies.
 
 ## Deployment — pick one (`deploy/install.sh <mode>`)
@@ -89,12 +91,20 @@ A single self-contained container serves `http://localhost:8787`; content and
 state persist in the `preview-data` volume. Set a fixed `PREVIEW_API_KEY` in
 `docker-compose.yml` (or a `.env`) to avoid the auto-generated one.
 
-## The API key — your admin credential
-The **`PREVIEW_API_KEY` is the sole credential** for every privileged action:
-publishing, deleting, listing the real directory of previews, and signing in to
-the admin homepage. **Save it somewhere safe** — anyone who has it can publish and
-manage previews. It is shown once at install time and stored (mode `0600`) in the
-service config; it is never printed in URLs or logs.
+## Admin credentials — Gitea + API key
+The recommended admin sign-in is **Gitea OAuth**. Create a Gitea OAuth2 application
+with redirect `https://preview.example.com/_api/auth/gitea/callback`, then set
+`PREVIEW_GITEA_URL`, `PREVIEW_GITEA_CLIENT_ID`, `PREVIEW_GITEA_CLIENT_SECRET` and
+`PREVIEW_GITEA_ALLOWED_USERS`. Allowlisted Gitea users share administration of all
+previews (single-tenant model); removing a user disables their existing sessions
+and tokens too. Browser sessions use HttpOnly, Secure (HTTPS), SameSite=Lax cookies.
+CLI browser login returns a revocable `pv_…` token; sqlite stores only credential
+hashes, and authentication responses use `Cache-Control: no-store`.
+
+The legacy **`PREVIEW_API_KEY` remains available for automation and migration**:
+publishing, deleting, listing the real directory of previews, and manual admin
+sign-in. Anyone who has it can manage every preview. It is shown once at install
+time and stored (mode `0600`) in the service config; it never appears in URLs or logs.
 
 **Forgot it, or want to rotate it?** There is no recovery — set a new value in the
 config and restart the service:
@@ -109,15 +119,14 @@ After rotating, update the client too: set the new `PREVIEW_API_KEY` in
 `~/.config/preview/config` so `preview-publish.sh` (and the admin page) keep working.
 
 ## Admin homepage
-The site root (e.g. `https://preview.example.com/`) serves a small **admin
-dashboard**. Paste the API key and it lists your **active** and **expired /
-inactive** preview pages (name, link, created/expires + time remaining, size,
-files, archived, status), with a 中/EN language toggle. Each row has one-click
-expiry controls: **Extend 30d** prolongs a live preview, **Expire now** reclaims it
-immediately, and **Renew 7d** revives an expired one (restored from the git archive
-if its content was already reclaimed). The key is the admin
-credential and is kept only in that browser tab (`sessionStorage`); use **Forget**
-to clear it. The dashboard reveals nothing without a valid key.
+The site root (e.g. `https://preview.example.com/`) serves a bilingual **admin
+dashboard**. Sign in with Gitea to list **active** and **expired / inactive**
+previews (name, link, created/expires + time remaining, size, files, archived,
+status), manage CLI tokens, or log out. Each preview has one-click controls:
+**Extend 30d**, **Expire now**, and **Renew 7d** (restoring from the git archive
+when needed). A folded manual API-key entry remains for legacy access; manual
+credentials stay only in that browser tab (`sessionStorage`). The dashboard data
+requires a valid legacy key, Gitea session or `pv_…` token.
 
 ## Client usage
 Set `PREVIEW_API_KEY` (and optionally `PREVIEW_API_BASE`) in
@@ -146,10 +155,17 @@ PyPI (`pip install html-previewer`) or directly from the repo
 (`pip install ./client`) — and get the `preview-publish` command plus a small
 library:
 ```bash
-preview-publish --base https://preview.example.com --key $KEY --save-config
+preview-publish login --base-url https://preview.example.com  # browser + Gitea
 preview-publish ./site/ my-site 14        # same interface as the shell client
 preview-publish --list / --delete <hash>  # plus --info, --expiry, --open, --json
+preview-publish login status              # show identity, validate the token
+# headless/manual alternatives:
+preview-publish login --base-url https://preview.example.com --no-browser
+preview-publish login --base-url https://preview.example.com --api-key $KEY
 ```
+The browser flow uses a loopback callback and a one-time code, then saves a
+revocable `pv_…` token. The shell client's `login` command delegates to the Python
+client and reads the same saved config.
 ```python
 from html_previewer import PreviewClient
 c = PreviewClient("https://preview.example.com", api_key=key)
@@ -165,6 +181,14 @@ pipeline (Trusted Publishing).
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/_api/health` | no | liveness |
+| GET | `/_api/auth/session` | optional | auth configuration + current identity |
+| GET | `/_api/auth/gitea/login` | no | start web Gitea OAuth |
+| GET | `/_api/auth/gitea/callback` | OAuth state | finish web/CLI OAuth |
+| GET | `/_api/auth/cli/login` | no | start CLI OAuth with a loopback callback |
+| POST | `/_api/auth/exchange` | one-time code | issue a revocable `pv_…` CLI token |
+| POST | `/_api/auth/logout` | session | delete the web session |
+| GET | `/_api/auth/tokens` | Gitea | list the current user's CLI tokens |
+| POST | `/_api/auth/tokens/{id}/revoke` | Gitea | revoke a CLI token |
 | POST | `/_api/publish` | yes | body = raw zip or html; params `topic`,`days`,`ttl`,`type`,`new`,`dry_run` (query or `X-…` headers). A live, not-yet-expired same-`topic` preview is updated in place (unless `new=1`); an expired name gets a new URL. `ttl` (seconds) overrides `days`. `dry_run=1` predicts only. |
 | GET | `/_api/check` | yes | dry-run: would publishing `topic` (params `topic`,`new`) update in place or create a new URL? Changes nothing. |
 | GET | `/_api/list[?all=1]` | yes | list real previews |
@@ -236,4 +260,5 @@ All knobs are environment variables (see `deploy/preview.env.example`). Notable:
 `PREVIEW_API_KEY`, `PREVIEW_BIND`, `PREVIEW_PORT`, `PREVIEW_PUBLIC_HOST`,
 `PREVIEW_PUBLIC_SCHEME`, `PREVIEW_SERVE_STATIC`, `PREVIEW_LIVE_ROOT`,
 `PREVIEW_STATE_DIR`, `PREVIEW_STATIC_DIR`, `PREVIEW_DEFAULT_DAYS`,
-`PREVIEW_MAX_DAYS`, and the `PREVIEW_GIT_*` archive settings.
+`PREVIEW_MAX_DAYS`, the `PREVIEW_GITEA_*` / `PREVIEW_AUTH_SESSION_DAYS` admin-auth
+settings, and the `PREVIEW_GIT_*` archive settings.

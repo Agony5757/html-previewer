@@ -13,40 +13,33 @@ third-party runtime dependencies.**
   `server/preview_common.py` (every knob is an `os.environ.get(...)`). Add new config
   there, not scattered across modules. The deployed `preview.env` is the source of truth;
   document new vars in `deploy/preview.env.example`.
-- **Never commit secrets.** `preview.env`, `*.key`, `api_key` are git-ignored. The API
-  key is the sole credential and must never appear in URLs or logs.
+- **Never commit secrets.** `preview.env`, `*.key`, `api_key` are git-ignored.
+  API keys, Gitea OAuth secrets, sessions and `pv_…` CLI tokens must never appear
+  in URLs or logs; sqlite stores only session/token hashes.
 
 ## Build / run / validate
-There is **no build step, no test suite, and no configured linter** — don't invent one.
+There is no server build step or configured linter. The client has stdlib
+`unittest` coverage (pytest optional).
 - Syntax-check after edits: `python3 -m py_compile server/*.py`
-- Run locally, self-contained (serves API **and** previews itself):
-  ```bash
-  PREVIEW_API_KEY=dev PREVIEW_PORT=18811 PREVIEW_SERVE_STATIC=1 \
-    PREVIEW_LIVE_ROOT=/tmp/pv/live PREVIEW_STATE_DIR=/tmp/pv/state \
-    PREVIEW_STATIC_DIR=/tmp/pv/static PREVIEW_PUBLIC_HOST=localhost:18811 \
-    PREVIEW_PUBLIC_SCHEME=http python3 server/preview_api.py
-  ```
-- **Validate a change end-to-end** (the project's substitute for tests — run these
-  against the server above):
-  ```bash
-  curl -s localhost:18811/_api/health
-  echo '<h1>hi</h1>' | curl -s -H 'X-API-Key: dev' -H 'X-Topic: smoke' --data-binary @- localhost:18811/_api/publish
-  curl -s -H 'X-API-Key: dev' localhost:18811/_api/list
-  PREVIEW_LIVE_ROOT=/tmp/pv/live PREVIEW_STATE_DIR=/tmp/pv/state python3 server/reaper.py
-  ```
+- Run the complete suite from `client/`: `python3 -m unittest discover -s tests`.
+  It boots the real server and a stdlib fake Gitea for OAuth/CLI e2e coverage.
+- For a manual local server, set `PREVIEW_API_KEY=dev PREVIEW_SERVE_STATIC=1`
+  plus temporary live/state/static paths, then run `server/preview_api.py`.
 - Install / deploy (three modes, one codebase): `bash deploy/install.sh {user|system|docker}`.
 
 ## Architecture (the parts that span files)
-Four cooperating stdlib modules in `server/`, deployed **flat** (no package): they
+Five cooperating stdlib modules in `server/`, deployed **flat** (no package): they
 `import preview_common as C` / `import preview_archive` by bare name, so they must run
-from the same directory (install scripts copy all four `.py` files side by side).
+from the same directory (install scripts copy all five `.py` files side by side).
 
-- `preview_api.py` — `ThreadingHTTPServer` on `127.0.0.1:8787`. Auth = `X-API-Key`
-  header, constant-time `hmac.compare_digest`. Routes live under the reserved `/_api/`
-  prefix; everything else is (optionally) static preview content.
-- `preview_common.py` — config, paths, and the single sqlite `previews` table (WAL).
-  Schema changes go in `_migrate()` and must be **additive + idempotent** (it runs on
-  every startup against already-deployed DBs).
+- `preview_api.py` — `ThreadingHTTPServer` on `127.0.0.1:8787`. Management auth
+  accepts legacy `X-API-Key`, revocable `pv_…` tokens and Gitea OAuth sessions.
+  Routes live under `/_api/`; everything else is (optionally) static preview content.
+- `preview_common.py` — config, paths, sqlite `previews` + auth tables (WAL).
+  Schema changes go in `_migrate()` and must be **additive + idempotent**.
+- `preview_auth.py` — stdlib Gitea OAuth/PKCE, loopback CLI login, short-lived
+  state/codes, hashed sessions and revocable CLI tokens. The `PREVIEW_GITEA_*`
+  allowlist is checked on every credential use; Gitea tokens are never persisted.
 - `preview_archive.py` — best-effort archiving by driving the system `git` binary.
 - `reaper.py` — expiry sweeper (systemd timer, hourly): rmtree expired live trees, mark
   `status='expired'`, retry pending pushes, sweep stale staging dirs.
@@ -71,8 +64,10 @@ proxies `/_api/`). Behavior must stay equivalent across both; nginx rules in
 - **Lazy expiry:** because the reaper is hourly, a row can be *past* `expires_at` while
   still `status='live'`. "Live" for update-matching means `status='live' AND expires_at
   > now` — never treat `status` alone as authoritative for expiry.
-- **Capability URL is the only access control.** Hashes are minted random (never derived
-  from content) + a ns timestamp, verified unique (`_new_hash`).
+- **Capability URL is the only public-preview access control.** Hashes are minted
+  random (never derived from content) + a ns timestamp, verified unique (`_new_hash`).
+  Management APIs require a legacy key, Gitea session or `pv_…` token; cookie writes
+  require same-origin checks and auth responses use `Cache-Control: no-store`.
 - **Security invariants** — keep them when touching upload/serving code: zip-slip & zip-
   bomb guards in `_safe_extract`; dotfiles/dotdirs are never served (app skips them,
   nginx `deny`s them); 403→404 mapping so a wrong/expired/indexless path never reveals

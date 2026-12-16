@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
 """Preview upload/management API (stdlib only).
 
-Listens on 127.0.0.1:8787 behind nginx (location ^~ /_api/). Auth via the
-X-API-Key header (constant-time compare against PREVIEW_API_KEY).
+Listens on 127.0.0.1:8787 behind nginx (location ^~ /_api/). Management auth
+accepts the legacy X-API-Key, a revocable pv_ token, or a Gitea OAuth session.
+Public preview URLs remain unauthenticated capability URLs.
 
 Endpoints
   GET    /_api/health                      -> {ok:true}                (no auth)
+  GET    /_api/auth/session                -> auth config + current identity
+  GET    /_api/auth/gitea/login            -> start web Gitea OAuth (PKCE)
+  GET    /_api/auth/gitea/callback         -> finish web/CLI OAuth
+  GET    /_api/auth/cli/login              -> start CLI OAuth (loopback only)
+  POST   /_api/auth/exchange               -> one-time code -> revocable pv_ token
+  POST   /_api/auth/logout                 -> delete web session
+  GET    /_api/auth/tokens                 -> list current user's CLI tokens
+  POST   /_api/auth/tokens/<id>/revoke     -> revoke one of the user's tokens
   POST   /_api/publish                     -> publish a zip or single html
              query/header params:
                topic   (?topic= or X-Topic)   default "preview"
@@ -55,10 +64,12 @@ import struct
 import threading
 import time
 import zipfile
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 import preview_archive
+import preview_auth as A
 import preview_common as C
 
 ZIP_MAGIC = b"PK\x03\x04"
@@ -335,24 +346,59 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "preview/1.0"
 
     # ---- response helpers ----
+    def send_response(self, code: int, message: str | None = None) -> None:
+        self._cache_control_explicit = False
+        super().send_response(code, message)
+
+    def send_header(self, keyword: str, value: str) -> None:
+        if keyword.lower() == "cache-control":
+            self._cache_control_explicit = True
+        super().send_header(keyword, value)
+
     def end_headers(self) -> None:
-        """Require revalidation so same-name updates and expiry stay visible."""
-        self.send_header("Cache-Control", "no-cache")
+        """Require revalidation, with stricter storage rules for auth data."""
+        if not getattr(self, "_cache_control_explicit", False):
+            policy = ("no-store" if getattr(self, "_no_store_response", False)
+                      else "no-cache")
+            self.send_header("Cache-Control", policy)
         super().end_headers()
 
-    def _json(self, code: int, payload: dict) -> None:
+    def _json(self, code: int, payload: dict, headers: dict | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
+
+    def _html(self, code: int, body: str) -> None:
+        page = ("<!doctype html><html><head><meta charset='utf-8'>"
+                "<title>Preview authentication</title></head><body>"
+                f"{body}</body></html>").encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        self.wfile.write(page)
+
+    def _redirect(self, location: str, cookie: str | None = None) -> None:
+        self.send_response(303)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
 
     def _err(self, code: int, msg: str) -> None:
         self._json(code, {"ok": False, "error": msg})
 
     def log_message(self, fmt, *args):  # quieter logs to journald
-        print("[api] " + (fmt % args), flush=True)
+        if args and urlsplit(self.path).path.startswith("/_api/auth/"):
+            args = list(args)
+            args[0] = f"{self.command} {urlsplit(self.path).path} {self.request_version}"
+        print("[api] " + (fmt % tuple(args)), flush=True)
 
     @staticmethod
     def _route(path: str) -> str:
@@ -372,17 +418,214 @@ class Handler(BaseHTTPRequestHandler):
                 out[pk] = self.headers.get(hk)
         return out
 
+    # ---- authentication ----
+    def _session_token(self) -> str:
+        raw = self.headers.get("Cookie", "")
+        if not raw:
+            return ""
+        jar = SimpleCookie()
+        try:
+            jar.load(raw)
+        except CookieError:
+            return ""
+        morsel = jar.get(A.SESSION_COOKIE)
+        return morsel.value if morsel else ""
+
+    def _session_cookie(self, token: str, max_age: int) -> str:
+        jar = SimpleCookie()
+        jar[A.SESSION_COOKIE] = token
+        morsel = jar[A.SESSION_COOKIE]
+        morsel["path"] = "/_api"
+        morsel["httponly"] = True
+        morsel["samesite"] = "Lax"
+        morsel["max-age"] = str(max_age)
+        if C.PUBLIC_SCHEME == "https":
+            morsel["secure"] = True
+        if not token:
+            morsel["expires"] = "Thu, 01 Jan 1970 00:00:00 GMT"
+        return jar.output(header="").strip()
+
+    def _identity(self) -> dict | None:
+        supplied = self.headers.get("X-API-Key", "") or ""
+        if supplied:
+            if _check_key(self.headers):
+                return {"id": "", "login": "api-key", "name": "Legacy API key",
+                        "avatar_url": "", "auth_type": "legacy"}
+            conn = C.connect()
+            try:
+                return A.token_user(conn, supplied)
+            finally:
+                conn.close()
+        token = self._session_token()
+        if not token:
+            return None
+        conn = C.connect()
+        try:
+            return A.session_user(conn, token)
+        finally:
+            conn.close()
+
+    def _require_auth(self, write: bool = False) -> dict | None:
+        identity = self._identity()
+        if identity is None:
+            self._err(401, "missing or invalid credentials")
+            return None
+        if write and identity["auth_type"] == "session":
+            origin = self.headers.get("Origin", "")
+            requested_with = self.headers.get("X-Requested-With", "")
+            if origin != C.public_base() or requested_with != "XMLHttpRequest":
+                self._err(403, "same-origin admin request required")
+                return None
+        return identity
+
+    @staticmethod
+    def _identity_payload(identity: dict) -> dict:
+        return {key: identity[key] for key in
+                ("id", "login", "name", "avatar_url", "auth_type")}
+
+    def _handle_auth_session(self) -> None:
+        identity = self._identity()
+        payload = {"ok": True, "gitea_enabled": C.GITEA_ENABLED,
+                   "authenticated": identity is not None}
+        if identity is not None:
+            payload["user"] = self._identity_payload(identity)
+        return self._json(200, payload)
+
+    def _handle_auth_callback(self) -> None:
+        params = self._params()
+        record = A.pop_authorization(params.get("state", ""))
+        if record is None:
+            return self._html(400, "<h1>Login failed</h1><p>Invalid or expired state.</p>")
+        cli = record.get("cli")
+        try:
+            provider_error = params.get("error_description") or params.get("error")
+            if provider_error:
+                raise A.AuthError(provider_error)
+            profile = A.complete_authorization(record, params.get("code", ""))
+        except A.AuthError as exc:
+            message = str(exc)
+            if cli:
+                query = urlencode({"state": cli["state"], "error": message})
+                return self._redirect(f"{cli['redirect_uri']}?{query}")
+            return self._html(
+                400, f"<h1>Login failed</h1><p>{html.escape(message)}</p>")
+
+        if cli:
+            code = A.issue_cli_code(profile)
+            query = urlencode({"state": cli["state"], "code": code})
+            return self._redirect(f"{cli['redirect_uri']}?{query}")
+        conn = C.connect()
+        try:
+            token, expires = A.create_session(conn, profile)
+        finally:
+            conn.close()
+        max_age = max(0, expires - _now())
+        return self._redirect("/", self._session_cookie(token, max_age))
+
+    def _handle_auth_get(self, route: str) -> None:
+        if route == "/auth/session":
+            return self._handle_auth_session()
+        if route == "/auth/gitea/callback":
+            return self._handle_auth_callback()
+        try:
+            if route == "/auth/gitea/login":
+                return self._redirect(A.begin_authorization())
+            if route == "/auth/cli/login":
+                params = self._params()
+                cli = A.validate_cli_callback(
+                    params.get("redirect_uri", ""), params.get("state", ""))
+                return self._redirect(A.begin_authorization(cli))
+        except A.AuthError as exc:
+            return self._err(400, str(exc))
+        if route == "/auth/tokens":
+            identity = self._require_auth()
+            if identity is None:
+                return None
+            if identity["auth_type"] == "legacy":
+                return self._err(403, "Gitea identity required")
+            conn = C.connect()
+            try:
+                tokens = A.list_api_tokens(conn, identity)
+            finally:
+                conn.close()
+            return self._json(200, {"ok": True, "tokens": tokens})
+        return self._err(404, "unknown auth endpoint")
+
+    def _handle_auth_exchange(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return self._err(400, "bad Content-Length")
+        if length <= 0 or length > 8192:
+            return self._err(400, "invalid JSON body size")
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return self._err(400, "invalid JSON body")
+        if not isinstance(payload, dict) or not isinstance(payload.get("code"), str):
+            return self._err(400, "missing authorization code")
+        conn = C.connect()
+        try:
+            result = A.exchange_cli_code(
+                conn, payload["code"], str(payload.get("name") or ""))
+        except A.AccessDenied as exc:
+            return self._err(403, str(exc))
+        finally:
+            conn.close()
+        if result is None:
+            return self._err(401, "invalid or expired authorization code")
+        token, profile = result
+        return self._json(200, {"ok": True, "api_key": token,
+                                "user": self._identity_payload(
+                                    {**profile, "auth_type": "token"})})
+
+    def _handle_auth_post(self, route: str) -> None:
+        if route == "/auth/exchange":
+            return self._handle_auth_exchange()
+        identity = self._require_auth(write=True)
+        if identity is None:
+            return None
+        if route == "/auth/logout":
+            token = self._session_token()
+            conn = C.connect()
+            try:
+                A.delete_session(conn, token)
+            finally:
+                conn.close()
+            return self._json(200, {"ok": True},
+                              {"Set-Cookie": self._session_cookie("", 0)})
+        if route.startswith("/auth/tokens/") and route.endswith("/revoke"):
+            if identity["auth_type"] == "legacy":
+                return self._err(403, "Gitea identity required")
+            raw_id = route[len("/auth/tokens/"):-len("/revoke")].strip("/")
+            try:
+                token_id = int(raw_id)
+            except ValueError:
+                return self._err(400, "bad token id")
+            conn = C.connect()
+            try:
+                revoked = A.revoke_api_token(conn, identity, token_id)
+            finally:
+                conn.close()
+            if not revoked:
+                return self._err(404, "no such active token")
+            return self._json(200, {"ok": True, "revoked": token_id})
+        return self._err(404, "unknown auth endpoint")
+
     # ---- verbs ----
     def do_GET(self):
         raw = urlsplit(self.path).path
         route = self._route(self.path)
+        self._no_store_response = raw.startswith("/_api/auth/")
         if route == "/health":
             return self._json(200, {"ok": True, "service": "preview", "time": _now()})
+        if raw.startswith("/_api/auth/"):
+            return self._handle_auth_get(route)
         # Public static serving of published previews (self-contained mode).
         if C.SERVE_STATIC and not raw.startswith("/_api/"):
             return self._serve_static(raw)
-        if not _check_key(self.headers):
-            return self._err(401, "missing or invalid X-API-Key")
+        if self._require_auth() is None:
+            return None
         if route == "/list":
             return self._handle_list()
         if route == "/check":
@@ -392,24 +635,32 @@ class Handler(BaseHTTPRequestHandler):
         return self._err(404, "unknown endpoint")
 
     def do_HEAD(self):
+        raw = urlsplit(self.path).path
+        self._no_store_response = raw.startswith("/_api/auth/")
         # Allow HEAD on static content so browsers/curl -I work in standalone mode.
-        if C.SERVE_STATIC and not urlsplit(self.path).path.startswith("/_api/"):
-            return self._serve_static(urlsplit(self.path).path, head=True)
+        if C.SERVE_STATIC and not raw.startswith("/_api/"):
+            return self._serve_static(raw, head=True)
         self.send_response(200)
         self.end_headers()
 
     def do_DELETE(self):
-        if not _check_key(self.headers):
-            return self._err(401, "missing or invalid X-API-Key")
+        raw = urlsplit(self.path).path
+        self._no_store_response = raw.startswith("/_api/auth/")
+        if self._require_auth(write=True) is None:
+            return None
         route = self._route(self.path)
         if route.startswith("/preview/"):
             return self._handle_delete(route[len("/preview/"):])
         return self._err(404, "unknown endpoint")
 
     def do_POST(self):
-        if not _check_key(self.headers):
-            return self._err(401, "missing or invalid X-API-Key")
+        raw = urlsplit(self.path).path
         route = self._route(self.path)
+        self._no_store_response = raw.startswith("/_api/auth/")
+        if raw.startswith("/_api/auth/"):
+            return self._handle_auth_post(route)
+        if self._require_auth(write=True) is None:
+            return None
         if route == "/publish":
             return self._handle_publish()
         if route.startswith("/expiry/"):
@@ -843,9 +1094,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    C.validate_auth_config()
     C.init_db()
-    if not C.API_KEY:
-        print("[api] FATAL: PREVIEW_API_KEY is not set", flush=True)
+    if not C.API_KEY and not C.GITEA_ENABLED:
+        print("[api] FATAL: set PREVIEW_API_KEY or configure Gitea OAuth", flush=True)
         raise SystemExit(1)
     addr = (os.environ.get("PREVIEW_BIND", "127.0.0.1"), int(os.environ.get("PREVIEW_PORT", "8787")))
     httpd = ThreadingHTTPServer(addr, Handler)

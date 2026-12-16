@@ -10,7 +10,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY server/preview_common.py server/preview_archive.py \
-     server/preview_api.py server/reaper.py /app/
+     server/preview_auth.py server/preview_api.py server/reaper.py /app/
 COPY deploy/docker/entrypoint.sh /app/entrypoint.sh
 COPY deploy/__notfound.html /app/static/__notfound.html
 COPY deploy/admin.html /app/admin.html
