@@ -5,132 +5,323 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Cache-Control" content="no-store">
-<title>Preview Admin</title>
+<meta name="theme-color" content="#f5f6fa">
+<title>Preview · Workspace</title>
 <style>
-:root { color-scheme: light dark; }
+:root {
+  color-scheme:light; --bg:#f5f6fa; --surface:#fff; --surface-soft:#f8f9fc;
+  --text:#20242f; --muted:#737887; --line:#e6e8ef; --accent:#635bdf;
+  --accent-hover:#524ac7; --accent-soft:#eeecff; --green:#21865a;
+  --green-soft:#e9f7ef; --amber:#a76a17; --amber-soft:#fff4df;
+  --red:#c64c59; --red-soft:#fff0f1; --shadow:0 2px 4px #24262f03,0 10px 30px #24262f05;
+}
 * { box-sizing:border-box; }
-body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-  Roboto, Helvetica, Arial, sans-serif; background:#0b0d10; color:#e6e8eb; }
-main { max-width:1040px; margin:0 auto; padding:32px 18px 64px; }
-header { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
-h1 { font-size:20px; font-weight:700; margin:0; flex:1; }
-.sub { color:#7a8290; font-size:13px; margin:0 0 22px; }
-button,.button { font:inherit; cursor:pointer; border:1px solid #2a323b; background:#161a1f;
-  color:#e6e8eb; padding:8px 14px; border-radius:8px; text-decoration:none; display:inline-block; }
-button:hover,.button:hover { border-color:#3a82f6; color:#9cc4ff; }
-button.ghost { background:transparent; padding:6px 10px; font-size:13px; }
-.login { display:flex; flex-wrap:wrap; gap:10px; align-items:center;
-  background:#11151a; border:1px solid #1e242b; border-radius:12px; padding:16px; }
-input[type=password] { flex:1; min-width:220px; font:inherit; padding:9px 12px;
-  border-radius:8px; border:1px solid #2a323b; background:#0b0d10; color:#e6e8eb; }
-details { flex-basis:100%; } summary { cursor:pointer; color:#9aa3af; font-size:13px; }
-.manual-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
-.hint { flex-basis:100%; color:#7a8290; font-size:12px; margin-top:2px; }
-.error { flex-basis:100%; color:#ff6b6b; font-size:13px; min-height:0; }
-.account { display:flex; align-items:center; gap:9px; color:#9aa3af; font-size:13px; }
-.avatar { width:28px; height:28px; border-radius:50%; background:#2a323b; }
-.summary { display:flex; flex-wrap:wrap; gap:14px; align-items:center;
-  margin:24px 0 10px; color:#9aa3af; font-size:13px; }
-.summary .pill { background:#161a1f; border:1px solid #1e242b; border-radius:999px;
-  padding:4px 12px; }
-.summary .pill b { color:#e6e8eb; }
-.summary .grow { flex:1; }
-h2 { font-size:15px; font-weight:600; margin:26px 0 10px; }
-h2 .n { color:#7a8290; font-weight:400; }
-table { width:100%; border-collapse:collapse; font-size:13px;
-  border:1px solid #1e242b; border-radius:10px; overflow:hidden; }
-th,td { text-align:left; padding:9px 12px; border-top:1px solid #161b21;
-  vertical-align:top; word-break:break-word; }
-th { background:#11151a; color:#8a93a0; font-weight:600; font-size:12px;
-  text-transform:uppercase; letter-spacing:.03em; border-top:none; }
-tr:hover td { background:#0e1216; }
-td a { color:#9cc4ff; text-decoration:none; }
-td a:hover { text-decoration:underline; }
-.name { font-weight:600; } .muted { color:#7a8290; }
-.badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px;
-  border:1px solid #2a323b; }
-.badge.live { color:#7ee787; border-color:#234430; background:#0f1c14; }
-.badge.expired { color:#f0b049; border-color:#43381f; background:#1b160c; }
-.badge.deleted { color:#9aa3af; border-color:#2a323b; background:#13171c; }
-.yes { color:#7ee787; } .no { color:#5c636e; }
-.empty { color:#7a8290; padding:14px; font-size:13px; }
-.copy { font-size:11px; padding:2px 7px; margin-left:6px; }
-button.act { font-size:12px; padding:4px 9px; margin:2px 3px 2px 0; }
-button.act.danger:hover { border-color:#ff6b6b; color:#ff8787; }
-td.actions { white-space:nowrap; }
-footer { color:#5c636e; font-size:12px; margin-top:30px; text-align:center; }
-@media (max-width:640px){ th.hide,td.hide { display:none; } }
+[hidden] { display:none!important; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:Inter,ui-sans-serif,
+  system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; font-size:14px;
+  -webkit-font-smoothing:antialiased; }
+button,input { font:inherit; }
+button,.button { min-height:38px; padding:8px 15px; border:1px solid var(--line);
+  border-radius:9px; background:var(--surface); color:var(--text); font-weight:600;
+  cursor:pointer; text-decoration:none; display:inline-flex; align-items:center;
+  justify-content:center; gap:7px; transition:background .15s,border-color .15s,color .15s; }
+button:hover,.button:hover { background:var(--surface-soft); border-color:#cdd1dd; }
+button:disabled { opacity:.5; cursor:wait; }
+button.primary,.button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+button.primary:hover,.button.primary:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
+button.ghost { background:transparent; border-color:transparent; color:var(--muted); }
+button.ghost:hover { background:var(--accent-soft); color:var(--accent); border-color:transparent; }
+button.small { min-height:32px; padding:5px 10px; font-size:12px; border-radius:7px; }
+button.danger { color:var(--red); }
+button.danger:hover { background:var(--red-soft); border-color:#f1ccd1; color:var(--red); }
+a { color:var(--accent); }
+:focus-visible { outline:3px solid #635bdf40; outline-offset:3px; }
+svg { width:18px; height:18px; flex-shrink:0; fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.topbar { height:76px; background:var(--surface); border-bottom:1px solid var(--line);
+  display:flex; align-items:center; padding:0 max(24px,calc((100vw - 1280px)/2)); gap:20px; }
+.brand { display:flex; align-items:center; gap:11px; color:var(--text); text-decoration:none; }
+.brand-mark { width:38px; height:38px; border-radius:11px; display:grid; place-items:center;
+  background:var(--accent); color:#fff; box-shadow:0 4px 10px #635bdf26; }
+.brand-mark svg { width:22px; height:22px; }
+.brand-name { font-size:17px; font-weight:750; letter-spacing:-.03em; line-height:1.15; }
+.brand-caption { color:var(--muted); font-size:11px; margin-top:3px; }
+.topbar-spacer { flex:1; }
+.language { min-height:34px; font-size:12px; }
+.account { display:flex; align-items:center; gap:10px; padding-left:18px;
+  border-left:1px solid var(--line); min-width:0; }
+.avatar { width:34px; height:34px; border-radius:50%; background:var(--accent-soft);
+  object-fit:cover; }
+.avatar-placeholder { width:34px; height:34px; border-radius:50%; background:var(--accent-soft);
+  color:var(--accent); display:grid; place-items:center; font-weight:700; }
+.account-name { max-width:190px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  font-size:12px; font-weight:600; }
+main { max-width:1280px; margin:0 auto; padding:42px 24px 32px; }
+.page-heading { display:flex; gap:24px; align-items:flex-end; justify-content:space-between;
+  margin-bottom:30px; }
+.eyebrow { color:var(--accent); font-size:11px; letter-spacing:.13em; font-weight:750;
+  text-transform:uppercase; margin:0 0 10px; }
+h1 { font-size:30px; font-weight:730; letter-spacing:-.035em; margin:0; line-height:1.2; }
+.subtitle { color:var(--muted); margin:9px 0 0; line-height:1.6; }
+.auth-layout { display:grid; grid-template-columns:1.15fr 1fr; gap:64px; align-items:center;
+  max-width:1050px; margin:42px auto 70px; }
+.auth-intro { padding:20px 0; }
+.auth-intro h2 { font-size:34px; line-height:1.22; letter-spacing:-.04em; margin:0 0 16px;
+  max-width:400px; }
+.auth-intro>p:not(.eyebrow) { color:var(--muted); line-height:1.75; max-width:430px; }
+.auth-points { list-style:none; padding:0; margin:28px 0 0; display:grid; gap:15px; }
+.auth-points li { display:flex; gap:11px; align-items:center; font-size:13px; font-weight:550; }
+.check { width:23px; height:23px; border-radius:50%; background:var(--green-soft);
+  color:var(--green); display:grid; place-items:center; }
+.check svg { width:13px; height:13px; stroke-width:2.2; }
+.auth-panel { background:var(--surface); border:1px solid var(--line); border-radius:18px;
+  padding:30px; box-shadow:var(--shadow); }
+.auth-panel-heading { display:flex; gap:10px; align-items:center; margin-bottom:22px; }
+.auth-panel-heading svg { color:var(--accent); }
+.auth-panel-heading strong { font-size:15px; }
+.gitea-button { width:100%; min-height:44px; }
+.divider { display:flex; gap:12px; align-items:center; color:var(--muted); font-size:11px;
+  margin:23px 0 18px; }
+.divider::before,.divider::after { content:""; height:1px; background:var(--line); flex:1; }
+details summary { cursor:pointer; color:var(--muted); font-size:12px; font-weight:600;
+  list-style-position:inside; }
+.manual-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:15px; }
+input { width:100%; min-height:40px; padding:9px 12px; border:1px solid var(--line);
+  border-radius:8px; background:var(--surface); color:var(--text); transition:border-color .15s; }
+input::placeholder { color:#a0a5b1; }
+input:focus { border-color:var(--accent); outline:3px solid #635bdf16; }
+.manual-row input { flex:1; min-width:150px; }
+.hint { color:var(--muted); font-size:11px; line-height:1.6; margin:18px 0 0; }
+.error { color:var(--red); font-size:12px; line-height:1.5; margin-top:10px; }
+.error:empty { display:none; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:28px; }
+.stat { background:var(--surface); border:1px solid var(--line); border-radius:13px;
+  padding:20px 22px; display:flex; align-items:center; gap:15px; }
+.stat-icon { width:40px; height:40px; border-radius:10px; display:grid; place-items:center;
+  background:var(--accent-soft); color:var(--accent); }
+.stat-icon.green { background:var(--green-soft); color:var(--green); }
+.stat-icon.amber { background:var(--amber-soft); color:var(--amber); }
+.stat-label { color:var(--muted); font-size:12px; margin-bottom:5px; }
+.stat-value { font-size:24px; font-weight:720; letter-spacing:-.04em; line-height:1; }
+.toolbar { display:flex; align-items:center; gap:16px; margin:0 0 26px; }
+.search { position:relative; width:320px; }
+.search svg { position:absolute; left:12px; top:11px; color:var(--muted); width:17px; height:17px; }
+.search input { padding-left:38px; background:var(--surface); }
+.updated { margin-left:auto; color:var(--muted); font-size:11px; }
+.preview-section { margin-bottom:32px; }
+.section-heading { display:flex; align-items:center; gap:10px; margin:0 0 12px; }
+.section-heading h2 { font-size:15px; letter-spacing:-.015em; margin:0; font-weight:680; }
+.count { background:#e9ebf1; color:var(--muted); border-radius:6px; min-width:23px;
+  padding:2px 6px; font-size:11px; text-align:center; font-weight:650; }
+.section-note { color:var(--muted); font-size:11px; margin-left:auto; }
+.table-card { border:1px solid var(--line); border-radius:13px; background:var(--surface);
+  box-shadow:0 2px 3px #24262f02; overflow:hidden; }
+.table-scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:12px; }
+th { text-align:left; padding:13px 16px; border-bottom:1px solid var(--line);
+  background:var(--surface-soft); color:var(--muted); font-size:10px; font-weight:650;
+  text-transform:uppercase; letter-spacing:.055em; white-space:nowrap; }
+td { text-align:left; padding:16px; border-bottom:1px solid var(--line); vertical-align:middle; }
+tbody tr:last-child td { border-bottom:0; }
+tbody tr { transition:background .15s; }
+tbody tr:hover { background:#fafafd; }
+.topic { display:flex; align-items:center; gap:10px; min-width:145px; }
+.topic-icon { width:31px; height:31px; border-radius:8px; background:var(--accent-soft);
+  color:var(--accent); display:grid; place-items:center; flex-shrink:0; }
+.topic-icon svg { width:16px; height:16px; }
+.topic-text { min-width:0; }
+.name { display:block; color:var(--text); font-weight:650; text-decoration:none;
+  overflow-wrap:anywhere; }
+a.name:hover { color:var(--accent); }
+.hash { display:block; color:var(--muted); font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-size:10px; margin-top:4px; }
+.link-actions { display:flex; align-items:center; gap:2px; white-space:nowrap; }
+.copy { font-size:11px; }
+.date { white-space:nowrap; color:#555b6a; }
+.remaining { display:block; margin-top:5px; color:var(--muted); font-size:10px; white-space:nowrap; }
+.storage { white-space:nowrap; font-weight:550; }
+.files { display:block; margin-top:5px; color:var(--muted); font-size:10px; font-weight:400; }
+.archive-state { display:inline-flex; align-items:center; gap:5px; color:var(--green); white-space:nowrap; }
+.archive-state.no { color:var(--muted); }
+.archive-state svg { width:14px; height:14px; }
+.badge { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border-radius:6px;
+  font-size:10px; font-weight:650; white-space:nowrap; }
+.badge::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
+.badge.live { color:var(--green); background:var(--green-soft); }
+.badge.expired { color:var(--amber); background:var(--amber-soft); }
+.badge.deleted { color:var(--muted); background:#eef0f4; }
+.actions { white-space:nowrap; }
+.actions button { margin:2px 3px 2px 0; }
+.empty { padding:38px 20px; text-align:center; color:var(--muted); font-size:12px; }
+.empty svg { display:block; margin:0 auto 10px; width:24px; height:24px; color:#a5aab7; }
+.notice { padding:12px 16px; border:1px solid #f0cbd0; border-radius:10px;
+  background:var(--red-soft); color:var(--red); margin:0 0 20px; font-size:12px; }
+.token-section { margin-top:40px; padding-top:30px; border-top:1px solid var(--line); }
+.token-section .table-card { max-width:100%; }
+footer { display:flex; gap:10px; justify-content:space-between; align-items:center;
+  color:var(--muted); font-size:11px; margin-top:42px; padding-top:22px; border-top:1px solid var(--line); }
+.footer-brand { display:flex; align-items:center; gap:6px; }
+.footer-brand svg { width:13px; height:13px; }
+@media (min-width:1100px) { table { min-width:960px; } }
+@media (max-width:900px) {
+  .auth-layout { gap:32px; }
+  .account-name { display:none; }
+  .stat { padding:17px; gap:10px; }
+  th.hide,td.hide { display:none; }
+  .section-note { display:none; }
+}
+@media (max-width:680px) {
+  .topbar { height:66px; padding:0 16px; gap:10px; }
+  .brand-caption { display:none; }
+  .brand-mark { width:34px; height:34px; }
+  .account { padding-left:10px; gap:4px; }
+  main { padding:28px 16px 24px; }
+  .page-heading { align-items:flex-start; margin-bottom:24px; }
+  h1 { font-size:26px; }
+  .page-heading>.primary { padding:8px 11px; font-size:12px; }
+  .auth-layout { grid-template-columns:1fr; margin:10px auto 35px; gap:10px; }
+  .auth-intro { padding:0 4px; }
+  .auth-intro h2 { font-size:25px; max-width:none; }
+  .auth-points { display:none; }
+  .auth-panel { padding:23px; }
+  .stats { gap:9px; }
+  .stat { display:block; padding:14px; }
+  .stat-icon { width:29px; height:29px; margin-bottom:12px; }
+  .stat-icon svg { width:15px; height:15px; }
+  .stat-value { font-size:20px; }
+  .stat-label { font-size:10px; }
+  .toolbar { flex-wrap:wrap; gap:10px; }
+  .search { width:100%; }
+  .updated { margin-left:0; }
+  .table-scroll { overflow-x:auto; }
+  table { min-width:660px; }
+  .account .avatar,.account .avatar-placeholder { width:29px; height:29px; }
+  footer { align-items:flex-start; gap:20px; line-height:1.6; }
+  .footer-brand { white-space:nowrap; }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none!important; } }
 </style>
 </head>
 <body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Preview workspace">
+    <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 9-4 3 4 3m8-6 4 3-4 3m-2-9-4 12"/></svg></span>
+    <span><span class="brand-name">preview</span><span class="brand-caption" id="t-workspace" style="display:block">Workspace</span></span>
+  </a>
+  <span class="topbar-spacer"></span>
+  <button class="ghost language" id="lang" type="button" aria-label="Switch language">中文</button>
+  <div class="account" id="account" hidden>
+    <img class="avatar" id="avatar" alt="" hidden>
+    <span class="avatar-placeholder" id="avatar-placeholder" hidden aria-hidden="true"></span>
+    <span class="account-name" id="username"></span>
+    <button class="ghost small" id="logout" type="button">Logout</button>
+  </div>
+</header>
 <main>
-  <header><h1 id="t-title">Preview Admin</h1><button class="ghost" id="lang">中文</button></header>
-  <p class="sub" id="t-sub">Active &amp; expired preview pages</p>
-
-  <section class="login" id="auth-panel">
-    <a class="button" id="gitea-login" href="/_api/auth/gitea/login" hidden>Sign in with Gitea</a>
-    <div class="account" id="account" hidden>
-      <img class="avatar" id="avatar" alt="" hidden><span id="username"></span>
-      <button class="ghost" id="logout" hidden>Logout</button>
-    </div>
-    <details id="manual">
-      <summary id="t-manual">Use an API key</summary>
-      <div class="manual-row">
-        <input type="password" id="token" autocomplete="current-password">
-        <button id="load">Load</button><button class="ghost" id="forget">Forget</button>
-      </div>
-    </details>
-    <div class="hint" id="t-hint"></div><div class="error" id="err"></div>
-  </section>
-
-  <div id="results" hidden>
-    <div class="summary">
-      <span class="pill"><span id="t-active-l">Active</span>: <b id="n-active">0</b></span>
-      <span class="pill"><span id="t-expired-l">Expired</span>: <b id="n-expired">0</b></span>
-      <span class="grow"></span><span class="muted" id="updated"></span>
-      <button class="ghost" id="refresh">Refresh</button>
-    </div>
-    <h2><span id="t-active-h">Active</span> <span class="n">(<span id="n-active2">0</span>)</span></h2>
-    <div id="tbl-active"></div>
-    <h2><span id="t-expired-h">Expired / inactive</span> <span class="n">(<span id="n-expired2">0</span>)</span></h2>
-    <div id="tbl-expired"></div>
+  <div class="page-heading">
+    <div><p class="eyebrow" id="t-eyebrow">Ephemeral hosting</p><h1 id="t-title">Preview Admin</h1>
+      <p class="subtitle" id="t-sub">Active &amp; expired preview pages</p></div>
+    <button class="primary" id="refresh" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg><span id="t-refresh">Refresh</span></button>
   </div>
 
-  <section id="token-results" hidden>
-    <h2 id="t-tokens">CLI tokens</h2><div id="tbl-tokens"></div>
-  </section>
-  <footer id="t-foot">Gitea identities and revocable CLI tokens protect this admin UI.</footer>
+  <div class="auth-layout" id="auth-layout">
+    <section class="auth-intro">
+      <p class="eyebrow" id="t-auth-eyebrow">One link, zero setup</p>
+      <h2 id="t-auth-title">Your work, ready to share.</h2>
+      <p id="t-auth-copy">Sign in to manage published pages, expiry dates and CLI access from one quiet workspace.</p>
+      <ul class="auth-points">
+        <li><span class="check"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8"/></svg></span><span id="t-point-one">Stable links for live previews</span></li>
+        <li><span class="check"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8"/></svg></span><span id="t-point-two">Automatic expiry and cleanup</span></li>
+        <li><span class="check"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8"/></svg></span><span id="t-point-three">Secure Gitea and CLI access</span></li>
+      </ul>
+    </section>
+    <section class="login auth-panel" id="auth-panel" aria-labelledby="t-secure">
+      <div class="auth-panel-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><strong id="t-secure">Protected workspace</strong></div>
+      <a class="button primary gitea-button" id="gitea-login" href="/_api/auth/gitea/login" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/><path d="M8 13c1 2 7 2 8 0M9 9h.01M15 9h.01"/></svg><span id="t-gitea">Sign in with Gitea</span></a>
+      <div class="divider" id="t-or">or continue with</div>
+      <details id="manual">
+        <summary id="t-manual">Use an API key</summary>
+        <div class="manual-row">
+          <input type="password" id="token" autocomplete="current-password" aria-label="API token">
+          <button class="primary" id="load" type="button">Load</button>
+          <button class="ghost" id="forget" type="button">Forget</button>
+        </div>
+      </details>
+      <p class="hint" id="t-hint"></p><div class="error" id="err" role="alert"></div>
+    </section>
+  </div>
+
+  <div id="results" hidden>
+    <div class="notice" id="notice" role="alert" hidden></div>
+    <section class="stats" aria-label="Preview statistics">
+      <div class="stat"><span class="stat-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m8 12 3 3 5-6"/></svg></span><div><div class="stat-label" id="t-active-l">Active</div><div class="stat-value" id="n-active">0</div></div></div>
+      <div class="stat"><span class="stat-icon amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></span><div><div class="stat-label" id="t-expired-l">Expired</div><div class="stat-value" id="n-expired">0</div></div></div>
+      <div class="stat"><span class="stat-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5m-18 4 9 5 9-5"/></svg></span><div><div class="stat-label" id="t-storage">Active storage</div><div class="stat-value" id="n-storage">0 B</div></div></div>
+    </section>
+    <div class="toolbar">
+      <div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="search" aria-label="Search previews"></div>
+      <span class="updated" id="updated"></span>
+    </div>
+    <section class="preview-section">
+      <div class="section-heading"><h2 id="t-active-h">Active</h2><span class="count" id="n-active2">0</span><span class="section-note" id="t-active-note">Sorted by upcoming expiry</span></div>
+      <div class="table-card"><div class="table-scroll" id="tbl-active"></div></div>
+    </section>
+    <section class="preview-section">
+      <div class="section-heading"><h2 id="t-expired-h">Expired / inactive</h2><span class="count" id="n-expired2">0</span></div>
+      <div class="table-card"><div class="table-scroll" id="tbl-expired"></div></div>
+    </section>
+    <section class="token-section" id="token-results" hidden>
+      <div class="section-heading"><h2 id="t-tokens">CLI tokens</h2><span class="section-note" id="t-token-note">Revoke access for devices you no longer use</span></div>
+      <div class="table-card"><div class="table-scroll" id="tbl-tokens"></div></div>
+    </section>
+  </div>
+  <footer><span id="t-foot">Gitea identities and revocable CLI tokens protect this admin UI.</span><span class="footer-brand"><svg viewBox="0 0 24 24"><path d="m8 9-4 3 4 3m8-6 4 3-4 3m-2-9-4 12"/></svg>preview</span></footer>
 </main>
 <script>
 "use strict";
 const I18N = {
   en: {
-    title:"Preview Admin", sub:"Active & expired preview pages", gitea:"Sign in with Gitea",
-    manual:"Use an API key", tokenPh:"API token or pv_… CLI token", load:"Load", forget:"Forget",
+    workspace:"Workspace", eyebrow:"Ephemeral hosting", title:"Preview Admin",
+    sub:"Active & expired preview pages", authEyebrow:"One link, zero setup",
+    authTitle:"Your work, ready to share.",
+    authCopy:"Sign in to manage published pages, expiry dates and CLI access from one quiet workspace.",
+    pointOne:"Stable links for live previews", pointTwo:"Automatic expiry and cleanup",
+    pointThree:"Secure Gitea and CLI access", secure:"Protected workspace",
+    gitea:"Sign in with Gitea", or:"or continue with", manual:"Use an API key",
+    tokenPh:"API token or pv_… CLI token", searchPh:"Search previews…", load:"Load", forget:"Disconnect",
     refresh:"Refresh", logout:"Logout", hint:"Gitea is the recommended sign-in. Manual credentials stay only in this browser tab.",
     invalid:"Authentication failed or the request could not be completed.",
-    activeL:"Active", expiredL:"Expired", activeH:"Active", expiredH:"Expired / inactive",
-    cName:"Name", cLink:"Link", cCreated:"Created", cExpires:"Expires", cSize:"Size",
-    cFiles:"Files", cArch:"Archived", cStatus:"Status", cActions:"Actions", open:"open",
-    copy:"copy", copied:"copied", none:"(none)", extend:"Extend 30d", expire:"Expire now",
+    activeL:"Active previews", expiredL:"Expired / inactive", storage:"Active storage",
+    activeH:"Active previews", expiredH:"Expired / inactive", activeNote:"Sorted by upcoming expiry",
+    tokenNote:"Revoke access for devices you no longer use",
+    cName:"Preview", cLink:"Link", cCreated:"Created", cExpires:"Expires", cSize:"Storage",
+    cArch:"Archive", cStatus:"Status", cActions:"Actions", open:"Open",
+    copy:"Copy link", copied:"Copied", none:"No previews here.", extend:"Extend 30d", expire:"Expire",
     renew:"Renew 7d", confirmExpire:"Expire this preview now? Its live copy is reclaimed immediately (kept in the git archive if enabled).",
-    actionFail:"Action failed", updated:"updated", left:"left", expiredW:"expired",
-    pending:"expired (awaiting reclaim)", deleted:"deleted", tokens:"CLI tokens",
-    tokenName:"Name", tokenCreated:"Created", tokenUsed:"Last used", never:"never", revoke:"Revoke",
+    actionFail:"Action failed", updated:"Last updated", left:"left", expiredW:"Expired",
+    pending:"Awaiting reclaim", deleted:"Deleted", live:"Live", tokens:"CLI tokens",
+    tokenName:"Name", tokenCreated:"Created", tokenUsed:"Last used", never:"Never", revoke:"Revoke",
+    files:"files", archived:"Archived", notArchived:"Not archived",
     foot:"Gitea identities and revocable CLI tokens protect this admin UI.",
   },
   zh: {
-    title:"预览管理后台", sub:"在线与已过期的预览页面", gitea:"使用 Gitea 登录",
-    manual:"使用 API 密钥", tokenPh:"API 令牌或 pv_… CLI 令牌", load:"加载", forget:"清除",
+    workspace:"工作区", eyebrow:"临时页面托管", title:"预览管理后台", sub:"在线与已过期的预览页面",
+    authEyebrow:"一个链接，即刻分享", authTitle:"你的作品，随时分享。",
+    authCopy:"登录后在一个简洁的工作区中管理已发布页面、有效期和 CLI 访问。",
+    pointOne:"在线预览保持稳定链接", pointTwo:"自动过期与空间回收", pointThree:"安全的 Gitea 与 CLI 访问",
+    secure:"受保护的工作区", gitea:"使用 Gitea 登录", or:"或使用以下方式", manual:"使用 API 密钥",
+    tokenPh:"API 令牌或 pv_… CLI 令牌", searchPh:"搜索预览…", load:"登录", forget:"断开连接",
     refresh:"刷新", logout:"退出", hint:"推荐使用 Gitea 登录。手动凭证仅保存在当前浏览器标签页。",
-    invalid:"认证失败或请求无法完成。", activeL:"在线", expiredL:"已过期", activeH:"在线页面",
-    expiredH:"已过期 / 失效", cName:"名称", cLink:"链接", cCreated:"创建时间", cExpires:"过期时间",
-    cSize:"大小", cFiles:"文件数", cArch:"已归档", cStatus:"状态", cActions:"操作", open:"打开",
-    copy:"复制", copied:"已复制", none:"（无）", extend:"延期30天", expire:"立即过期", renew:"续期7天",
-    confirmExpire:"立即过期该预览？在线副本会被立刻回收（若已启用 Git 归档则保留在归档中）。",
-    actionFail:"操作失败", updated:"更新于", left:"剩余", expiredW:"已过期",
-    pending:"已过期（待回收）", deleted:"已删除", tokens:"CLI 令牌", tokenName:"名称",
+    invalid:"认证失败或请求无法完成。", activeL:"在线预览", expiredL:"已过期 / 失效", storage:"在线内容大小",
+    activeH:"在线预览", expiredH:"已过期 / 失效", activeNote:"按到期时间排序",
+    tokenNote:"撤销不再使用的设备访问权限", cName:"预览", cLink:"链接", cCreated:"创建时间",
+    cExpires:"过期时间", cSize:"大小", cArch:"归档", cStatus:"状态", cActions:"操作", open:"打开",
+    copy:"复制链接", copied:"已复制", none:"这里还没有预览。", extend:"延期 30 天", expire:"过期",
+    renew:"续期 7 天", confirmExpire:"立即过期该预览？在线副本会被立刻回收（若已启用 Git 归档则保留在归档中）。",
+    actionFail:"操作失败", updated:"更新于", left:"后过期", expiredW:"已过期",
+    pending:"待回收", deleted:"已删除", live:"在线", tokens:"CLI 令牌", tokenName:"名称",
     tokenCreated:"创建时间", tokenUsed:"最后使用", never:"从未", revoke:"撤销",
+    files:"个文件", archived:"已归档", notArchived:"未归档",
     foot:"Gitea 身份与可撤销的 CLI 令牌用于保护管理后台。",
   }
 };
@@ -141,14 +332,28 @@ let manualToken = "", lastItems = null;
 const $ = id => document.getElementById(id);
 const t = key => (I18N[lang][key] ?? I18N.en[key] ?? key);
 function esc(value) { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function icon(name) {
+  const paths = {
+    file:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8m-8 4h5"/>',
+    external:'<path d="M14 4h6v6m0-6-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>',
+    check:'<circle cx="12" cy="12" r="8"/><path d="m8 12 3 3 5-6"/>',
+    minus:'<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>',
+    empty:'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5m-18 4 9 5 9-5"/>',
+  };
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
+}
 function fmtSize(n) { n=Number(n)||0; let f=n; for (const u of ["B","KB","MB","GB","TB"]) { if(f<1024||u==="TB") return u==="B"?`${Math.round(f)} B`:`${f.toFixed(1)} ${u}`; f/=1024; } }
-function fmtTime(ts) { if(!ts) return "—"; try { return new Date(ts*1000).toLocaleString(); } catch { return String(ts); } }
+function fmtTime(ts) { if(!ts) return "—"; try { return new Date(ts*1000).toLocaleString(lang==="zh"?"zh-CN":"en",{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}); } catch { return String(ts); } }
 function fmtRemaining(sec) { sec=Number(sec)||0; if(sec<=0)return t("expiredW"); const d=Math.floor(sec/86400),h=Math.floor((sec%86400)/3600),m=Math.floor((sec%3600)/60); if(d)return `${d}d ${h}h ${t("left")}`; if(h)return `${h}h ${m}m ${t("left")}`; if(m)return `${m}m ${t("left")}`; return `${sec}s ${t("left")}`; }
 function applyStaticI18n() {
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.title = `${t("title")} · preview`;
   $("lang").textContent = lang === "zh" ? "EN" : "中文";
-  for (const [id,key] of [["t-title","title"],["t-sub","sub"],["gitea-login","gitea"],["t-manual","manual"],["load","load"],["forget","forget"],["refresh","refresh"],["logout","logout"],["t-hint","hint"],["t-active-l","activeL"],["t-expired-l","expiredL"],["t-active-h","activeH"],["t-expired-h","expiredH"],["t-tokens","tokens"],["t-foot","foot"]]) $(id).textContent=t(key);
+  for (const [id,key] of [["t-workspace","workspace"],["t-eyebrow","eyebrow"],["t-title","title"],["t-sub","sub"],["t-auth-eyebrow","authEyebrow"],["t-auth-title","authTitle"],["t-auth-copy","authCopy"],["t-point-one","pointOne"],["t-point-two","pointTwo"],["t-point-three","pointThree"],["t-secure","secure"],["t-gitea","gitea"],["t-or","or"],["t-manual","manual"],["load","load"],["forget","forget"],["t-refresh","refresh"],["t-hint","hint"],["t-active-l","activeL"],["t-expired-l","expiredL"],["t-storage","storage"],["t-active-h","activeH"],["t-expired-h","expiredH"],["t-active-note","activeNote"],["t-tokens","tokens"],["t-token-note","tokenNote"],["t-foot","foot"]]) $(id).textContent=t(key);
   $("token").placeholder=t("tokenPh");
+  $("search").placeholder=t("searchPh") || (lang==="zh"?"搜索预览…":"Search previews…");
+  $("search").setAttribute("aria-label",$("search").placeholder);
+  if(authState.authenticated) $("logout").textContent=t(authState.user?.auth_type==="session"?"logout":"forget");
 }
 async function request(url, options={}) {
   const method=options.method||"GET", headers={...(options.headers||{})};
@@ -161,29 +366,35 @@ async function request(url, options={}) {
 }
 function renderAuth() {
   const user=authState.user;
+  $("auth-layout").hidden=authState.authenticated;
   $("gitea-login").hidden=!authState.gitea_enabled||authState.authenticated;
   $("account").hidden=!authState.authenticated;
-  $("manual").hidden=authState.authenticated&&user&&user.auth_type==="session";
-  $("logout").hidden=!user||user.auth_type!=="session";
   $("results").hidden=!authState.authenticated;
+  $("refresh").hidden=!authState.authenticated;
   $("token-results").hidden=!user||user.auth_type!=="session";
   if(user) {
     $("username").textContent=user.name?`${user.name} (@${user.login})`:`@${user.login}`;
-    if(user.avatar_url) { $("avatar").src=user.avatar_url; $("avatar").hidden=false; } else $("avatar").hidden=true;
+    $("avatar-placeholder").textContent=(user.login||"P").slice(0,1).toUpperCase();
+    $("logout").textContent=t(user.auth_type==="session"?"logout":"forget");
+    if(user.avatar_url) { $("avatar").src=user.avatar_url; $("avatar").hidden=false; $("avatar-placeholder").hidden=true; }
+    else { $("avatar").hidden=true; $("avatar").removeAttribute("src"); $("avatar-placeholder").hidden=false; }
   }
 }
+function showError(message) { $("notice").textContent=message; $("notice").hidden=!message; }
 async function loadTokens() {
   if(!authState.user||authState.user.auth_type!=="session") return;
   try {
     const data=await request("/_api/auth/tokens"), tokens=data.tokens||[];
-    $("tbl-tokens").innerHTML=tokens.length?`<table><tr><th>${t("tokenName")}</th><th>${t("tokenCreated")}</th><th>${t("tokenUsed")}</th><th></th></tr>${tokens.map(k=>`<tr><td class="name">${esc(k.name)}</td><td class="muted">${fmtTime(k.created_at)}</td><td class="muted">${k.last_used_at?fmtTime(k.last_used_at):t("never")}</td><td><button class="ghost act danger" data-revoke="${k.id}">${t("revoke")}</button></td></tr>`).join("")}</table>`:`<div class="empty">${t("none")}</div>`;
-  } catch(e) { $("err").textContent=e.message; }
+    $("tbl-tokens").innerHTML=tokens.length?`<table><thead><tr><th>${t("tokenName")}</th><th>${t("tokenCreated")}</th><th>${t("tokenUsed")}</th><th>${t("cActions")}</th></tr></thead><tbody>${tokens.map(k=>`<tr><td><span class="name">${esc(k.name)}</span></td><td class="date">${fmtTime(k.created_at)}</td><td class="date">${k.last_used_at?fmtTime(k.last_used_at):t("never")}</td><td><button class="small danger" data-revoke="${k.id}" type="button">${t("revoke")}</button></td></tr>`).join("")}</tbody></table>`:`<div class="empty">${icon("empty")}${t("none")}</div>`;
+  } catch(e) { showError(e.message); }
 }
 async function loadPreviews() {
   if(!authState.authenticated) return;
+  $("refresh").disabled=true;
   try {
-    const data=await request("/_api/list?all=1"); lastItems=data.previews||[]; render(); $("err").textContent="";
-  } catch(e) { if(e.status===401) clearAuth(); $("err").textContent=t("invalid"); }
+    const data=await request("/_api/list?all=1"); lastItems=data.previews||[]; render(); $("err").textContent=""; showError("");
+  } catch(e) { if(e.status===401) clearAuth(); $("err").textContent=t("invalid"); showError(t("invalid")); }
+  finally { $("refresh").disabled=false; }
 }
 async function refreshAuth() {
   try {
@@ -193,51 +404,71 @@ async function refreshAuth() {
 }
 async function manualLogin() {
   const token=$("token").value.trim(); if(!token)return;
-  manualToken=token; $("err").textContent="";
+  manualToken=token; $("err").textContent=""; $("load").disabled=true;
   try {
     authState=await request("/_api/auth/session");
     if(!authState.authenticated) throw new Error("invalid credential");
     sessionStorage.setItem(TOKEN_KEY,token); renderAuth(); await loadPreviews();
   } catch(e) { manualToken=""; authState={authenticated:false,gitea_enabled:authState.gitea_enabled}; renderAuth(); $("err").textContent=t("invalid"); }
+  finally { $("load").disabled=false; }
 }
 function clearAuth() {
-  authState={authenticated:false,gitea_enabled:authState.gitea_enabled}; lastItems=null; renderAuth();
+  authState={authenticated:false,gitea_enabled:authState.gitea_enabled}; lastItems=null;
+  sessionStorage.removeItem(TOKEN_KEY); manualToken=""; $("token").value=""; renderAuth();
 }
-function statusBadge(p) { if(p.status==="deleted")return `<span class="badge deleted">${t("deleted")}</span>`; if(p.status==="live"&&p.expired)return `<span class="badge expired">${t("pending")}</span>`; if(p.status==="live")return `<span class="badge live">live</span>`; return `<span class="badge expired">${esc(p.status)}</span>`; }
+function statusBadge(p) { if(p.status==="deleted")return `<span class="badge deleted">${t("deleted")}</span>`; if(p.status==="live"&&p.expired)return `<span class="badge expired">${t("pending")}</span>`; if(p.status==="live")return `<span class="badge live">${t("live")}</span>`; return `<span class="badge expired">${esc(p.status)}</span>`; }
 function renderTable(items,isActive) {
-  if(!items.length)return `<div class="empty">${t("none")}</div>`;
+  if(!items.length)return `<div class="empty">${icon("empty")}${t("none")}</div>`;
   const rows=items.map(p=>{
-    const link=isActive?`<a href="${esc(p.url)}" target="_blank" rel="noopener">${t("open")}</a> <button class="ghost copy" data-url="${esc(p.url)}">${t("copy")}</button>`:`<span class="muted">${t("expiredW")}</span>`;
-    const actions=isActive?`<button class="ghost act" data-act="extend" data-hash="${esc(p.hash)}">${t("extend")}</button><button class="ghost act danger" data-act="expire" data-hash="${esc(p.hash)}">${t("expire")}</button>`:`<button class="ghost act" data-act="renew" data-hash="${esc(p.hash)}">${t("renew")}</button>`;
-    return `<tr><td class="name">${esc(p.topic)}</td><td>${link}</td><td class="hide muted">${fmtTime(p.created_at)}</td><td>${fmtTime(p.expires_at)}${isActive?`<br><span class="muted">${fmtRemaining(p.seconds_remaining)}</span>`:""}</td><td class="hide">${fmtSize(p.size_bytes)}</td><td class="hide">${esc(p.file_count)}</td><td>${p.archived?'<span class="yes">✓</span>':'<span class="no">–</span>'}</td>${isActive?"":`<td>${statusBadge(p)}</td>`}<td class="actions">${actions}</td></tr>`;
+    const name=isActive?`<a class="name" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.topic)}</a>`:`<span class="name">${esc(p.topic)}</span>`;
+    const link=isActive?`<div class="link-actions"><a class="button ghost small" href="${esc(p.url)}" target="_blank" rel="noopener" title="${t("open")}" aria-label="${t("open")}">${icon("external")}</a><button class="ghost small copy" data-url="${esc(p.url)}" type="button">${t("copy")}</button></div>`:`<span class="files">${t("expiredW")}</span>`;
+    const actions=isActive?`<button class="small" data-act="extend" data-hash="${esc(p.hash)}" type="button">${t("extend")}</button><button class="ghost small danger" data-act="expire" data-hash="${esc(p.hash)}" type="button">${t("expire")}</button>`:`<button class="small" data-act="renew" data-hash="${esc(p.hash)}" type="button">${t("renew")}</button>`;
+    const archived=p.archived?`<span class="archive-state">${icon("check")}${t("archived")}</span>`:`<span class="archive-state no">${icon("minus")}${t("notArchived")}</span>`;
+    return `<tr><td><div class="topic"><span class="topic-icon">${icon("file")}</span><div class="topic-text">${name}<span class="hash">${esc(p.hash)}</span></div></div></td><td>${link}</td><td class="hide date">${fmtTime(p.created_at)}</td><td><span class="date">${fmtTime(p.expires_at)}</span>${isActive?`<span class="remaining">${fmtRemaining(p.seconds_remaining)}</span>`:""}</td><td class="hide"><span class="storage">${fmtSize(p.size_bytes)}</span><span class="files">${esc(p.file_count)} ${t("files")}</span></td><td class="hide">${archived}</td>${isActive?"":`<td>${statusBadge(p)}</td>`}<td class="actions">${actions}</td></tr>`;
   }).join("");
-  return `<table><tr><th>${t("cName")}</th><th>${t("cLink")}</th><th class="hide">${t("cCreated")}</th><th>${t("cExpires")}</th><th class="hide">${t("cSize")}</th><th class="hide">${t("cFiles")}</th><th>${t("cArch")}</th>${isActive?"":`<th>${t("cStatus")}</th>`}<th>${t("cActions")}</th></tr>${rows}</table>`;
+  return `<table><thead><tr><th>${t("cName")}</th><th>${t("cLink")}</th><th class="hide">${t("cCreated")}</th><th>${t("cExpires")}</th><th class="hide">${t("cSize")}</th><th class="hide">${t("cArch")}</th>${isActive?"":`<th>${t("cStatus")}</th>`}<th>${t("cActions")}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 function render() {
   if(!lastItems)return;
-  const active=lastItems.filter(p=>p.status==="live"&&!p.expired).sort((a,b)=>a.expires_at-b.expires_at);
-  const expired=lastItems.filter(p=>!(p.status==="live"&&!p.expired)).sort((a,b)=>(b.created_at||0)-(a.created_at||0));
-  $("n-active").textContent=$("n-active2").textContent=active.length;
-  $("n-expired").textContent=$("n-expired2").textContent=expired.length;
+  const query=$("search").value.trim().toLowerCase();
+  const matches=p=>!query||`${p.topic} ${p.hash}`.toLowerCase().includes(query);
+  const allActive=lastItems.filter(p=>p.status==="live"&&!p.expired);
+  const allExpired=lastItems.filter(p=>!(p.status==="live"&&!p.expired));
+  const active=allActive.filter(matches).sort((a,b)=>a.expires_at-b.expires_at);
+  const expired=allExpired.filter(matches).sort((a,b)=>(b.created_at||0)-(a.created_at||0));
+  $("n-active").textContent=allActive.length;
+  $("n-expired").textContent=allExpired.length;
+  $("n-storage").textContent=fmtSize(allActive.reduce((total,p)=>total+(Number(p.size_bytes)||0),0));
+  $("n-active2").textContent=active.length;
+  $("n-expired2").textContent=expired.length;
   $("tbl-active").innerHTML=renderTable(active,true); $("tbl-expired").innerHTML=renderTable(expired,false);
   $("updated").textContent=`${t("updated")} ${new Date().toLocaleTimeString()}`;
 }
-async function doAction(hash,act) {
+async function doAction(hash,act,button) {
   if(!hash||!act)return; if(act==="expire"&&!confirm(t("confirmExpire")))return;
   const days=act==="extend"?30:(act==="renew"?7:0);
+  if(button)button.disabled=true;
   try { await request(`/_api/expiry/${encodeURIComponent(hash)}?action=${encodeURIComponent(act)}${days?`&days=${days}`:""}`,{method:"POST"}); await loadPreviews(); }
-  catch(e) { alert(`${t("actionFail")}: ${e.message}`); }
+  catch(e) { showError(`${t("actionFail")}: ${e.message}`); }
+  finally { if(button)button.disabled=false; }
+}
+async function copyText(text) {
+  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(text);
+  const input=document.createElement("textarea"); input.value=text; input.style.position="fixed"; input.style.opacity="0";
+  document.body.appendChild(input); input.select(); const copied=document.execCommand("copy"); input.remove();
+  if(!copied)throw new Error("copy failed");
 }
 document.addEventListener("click",async e=>{
-  const action=e.target.closest("[data-act]"); if(action){doAction(action.dataset.hash,action.dataset.act);return;}
-  const copy=e.target.closest(".copy"); if(copy){navigator.clipboard?.writeText(copy.dataset.url);copy.textContent=t("copied");setTimeout(()=>copy.textContent=t("copy"),1200);return;}
-  const revoke=e.target.closest("[data-revoke]"); if(revoke){try{await request(`/_api/auth/tokens/${revoke.dataset.revoke}/revoke`,{method:"POST"});await loadTokens();}catch(err){$("err").textContent=err.message;}}
+  const action=e.target.closest("[data-act]"); if(action){await doAction(action.dataset.hash,action.dataset.act,action);return;}
+  const copy=e.target.closest(".copy"); if(copy){try{await copyText(copy.dataset.url);copy.textContent=t("copied");setTimeout(()=>copy.textContent=t("copy"),1200);}catch{showError(t("actionFail"));}return;}
+  const revoke=e.target.closest("[data-revoke]"); if(revoke){revoke.disabled=true;try{await request(`/_api/auth/tokens/${revoke.dataset.revoke}/revoke`,{method:"POST"});await loadTokens();}catch(err){showError(err.message);}finally{revoke.disabled=false;}}
 });
-$("lang").addEventListener("click",()=>{lang=lang==="zh"?"en":"zh";localStorage.setItem(LANG_KEY,lang);applyStaticI18n();render();renderAuth();});
+$("lang").addEventListener("click",()=>{lang=lang==="zh"?"en":"zh";localStorage.setItem(LANG_KEY,lang);applyStaticI18n();render();loadTokens();});
 $("load").addEventListener("click",manualLogin); $("refresh").addEventListener("click",loadPreviews);
+$("search").addEventListener("input",render);
 $("token").addEventListener("keydown",e=>{if(e.key==="Enter")manualLogin();});
-$("forget").addEventListener("click",()=>{sessionStorage.removeItem(TOKEN_KEY);$("token").value="";manualToken="";clearAuth();});
-$("logout").addEventListener("click",async()=>{try{await request("/_api/auth/logout",{method:"POST"});}catch{}clearAuth();});
+$("forget").addEventListener("click",clearAuth);
+$("logout").addEventListener("click",async()=>{if(authState.user?.auth_type==="session"){try{await request("/_api/auth/logout",{method:"POST"});}catch{}}clearAuth();});
 applyStaticI18n(); renderAuth();
 const saved=sessionStorage.getItem(TOKEN_KEY);
 refreshAuth().finally(()=>{if(!authState.authenticated&&saved){$("token").value=saved;manualLogin();}});
