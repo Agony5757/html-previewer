@@ -276,6 +276,55 @@ class EndToEndTests(unittest.TestCase):
         status, body = _fetch(res["url"])
         self.assertEqual((status, body), (200, b"<h1>single</h1>"))
 
+    def test_page_summary_metadata(self):
+        topic = self._unique("summary")
+        site = self._site(topic)
+        site.joinpath("index.html").write_text(
+            """<!doctype html><html><head>
+            <title>Fallback title</title>
+            <meta property="og:title" content="  页面   摘要  ">
+            <meta name="description" content="fallback description">
+            <meta property="og:description" content="Tom &amp; Jerry 的预览摘要">
+            <meta property="og:image" content="assets/cover.svg">
+            </head><body><h1>demo</h1></body></html>""",
+            encoding="utf-8")
+        site.joinpath("assets", "cover.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg"></svg>', encoding="utf-8")
+        res = self.client.publish(site, topic=topic)
+        self.assertEqual(res["title"], "页面 摘要")
+        self.assertEqual(res["description"], "Tom & Jerry 的预览摘要")
+        thumbnail = (
+            f"{self.base}/{res['hash']}/{topic}/assets/cover.svg")
+        self.assertEqual(res["thumbnail_url"], thumbnail)
+        info = self.client.info(res["hash"])["preview"]
+        self.assertEqual(info["title"], res["title"])
+        self.assertEqual(info["description"], res["description"])
+        self.assertEqual(info["thumbnail_url"], thumbnail)
+        status, _ = _fetch(thumbnail)
+        self.assertEqual(status, 200)
+
+    def test_page_summary_fallback_and_same_name_update(self):
+        topic = self._unique("summary-update")
+        page = Path(self.tmp.name) / "summary-update.html"
+        page.write_text(
+            """<title>  Plain\n title </title>
+            <meta name="description" content="  A   plain description ">
+            <meta property="og:image" content="javascript:alert(1)">
+            <meta name="twitter:image" content="data:image/png;base64,AA">""",
+            encoding="utf-8")
+        first = self.client.publish(page, topic=topic)
+        self.assertEqual(first["title"], "Plain title")
+        self.assertEqual(first["description"], "A plain description")
+        self.assertEqual(first["thumbnail_url"], "")
+
+        page.write_text("<title>Updated title</title>", encoding="utf-8")
+        second = self.client.publish(page, topic=topic)
+        self.assertTrue(second["updated"])
+        self.assertEqual(second["hash"], first["hash"])
+        self.assertEqual(second["title"], "Updated title")
+        self.assertEqual(second["description"], "")
+        self.assertEqual(second["thumbnail_url"], "")
+
     def test_publish_zip_file(self):
         topic = self._unique("zip")
         buf = io.BytesIO()

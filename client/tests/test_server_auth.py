@@ -1,6 +1,7 @@
 """Unit tests for the stdlib server OAuth helpers (repo checkout only)."""
 import contextlib
 import io
+import sqlite3
 import sys
 import unittest
 from pathlib import Path
@@ -66,6 +67,49 @@ class ServerAuthTests(unittest.TestCase):
         self.assertNotIn("secret-code", out.getvalue())
         self.assertNotIn("secret-state", out.getvalue())
         self.assertIn("/_api/auth/gitea/callback", out.getvalue())
+
+
+@unittest.skipUnless(SERVER_DIR.exists(), "server sources not found")
+class ServerMigrationTests(unittest.TestCase):
+    def test_summary_columns_migrate_existing_manifest_idempotently(self):
+        conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
+        conn.row_factory = sqlite3.Row
+        conn.execute(
+            """CREATE TABLE previews (
+                hash TEXT PRIMARY KEY,
+                topic TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER,
+                expires_at INTEGER NOT NULL,
+                days INTEGER NOT NULL,
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                file_count INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'live',
+                archived INTEGER NOT NULL DEFAULT 0,
+                archive_name TEXT,
+                client_ip TEXT,
+                reclaimed_at INTEGER
+            )"""
+        )
+        conn.execute(
+            """INSERT INTO previews
+               (hash, topic, created_at, updated_at, expires_at, days)
+               VALUES ('legacy', 'old-topic', 10, 11, 20, 1)"""
+        )
+        common._migrate(conn)
+        common._migrate(conn)
+        columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(previews)")
+        }
+        self.assertTrue({"title", "description", "thumbnail_url"} <= columns)
+        row = conn.execute(
+            "SELECT topic, title, description, thumbnail_url FROM previews"
+        ).fetchone()
+        self.assertEqual(
+            (row["topic"], row["title"], row["description"], row["thumbnail_url"]),
+            ("old-topic", "", "", ""),
+        )
 
 
 if __name__ == "__main__":

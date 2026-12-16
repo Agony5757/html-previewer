@@ -37,6 +37,10 @@ https://preview.example.com/{hash}/{topic}/index.html
   a clean, browsable **directory listing** is generated for every folder that
   lacks one (dotfiles excluded). Provide your own `index.html` and it is left
   untouched.
+- **Automatic page summaries** — the publish flow extracts `og:title` / `<title>`,
+  Open Graph or standard descriptions, and `og:image` / Twitter card images.
+  Relative thumbnail URLs resolve against the preview URL, and the admin page
+  displays the title, description and thumbnail.
 - **Expiry** — after expiry the live copy is deleted and disk reclaimed (hourly
   reaper); any wrong/expired URL returns a custom **404**.
 - **Relative links work** — content is served from a normal directory tree.

@@ -119,6 +119,9 @@ def init_db() -> None:
             CREATE TABLE IF NOT EXISTS previews (
                 hash         TEXT PRIMARY KEY,
                 topic        TEXT NOT NULL,
+                title        TEXT NOT NULL DEFAULT '',
+                description  TEXT NOT NULL DEFAULT '',
+                thumbnail_url TEXT NOT NULL DEFAULT '',
                 created_at   INTEGER NOT NULL,
                 updated_at   INTEGER,                        -- last (re)publish time
                 expires_at   INTEGER NOT NULL,
@@ -145,6 +148,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
     if "updated_at" not in cols:
         conn.execute("ALTER TABLE previews ADD COLUMN updated_at INTEGER")
         conn.execute("UPDATE previews SET updated_at=created_at WHERE updated_at IS NULL")
+    for column in ("title", "description", "thumbnail_url"):
+        if column not in cols:
+            conn.execute(
+                f"ALTER TABLE previews ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
+            )
     conn.executescript(
         """
         CREATE TABLE IF NOT EXISTS auth_sessions (

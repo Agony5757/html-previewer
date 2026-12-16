@@ -140,11 +140,12 @@ deploy/
 ### Publish flow (`_handle_publish`) — the core invariant
 
 read body → extract into a hidden `LIVE_ROOT/.staging/...` dir *on the same
-filesystem* → atomic `os.rename` swap into `LIVE_ROOT/{hash}`
-(`_swap_into_place`; the old tree is moved aside first and restored on
-failure) → write the sqlite row → spawn a daemon thread to archive. Two
-consequences a change must not break: a malformed re-upload can never destroy
-the previous good version, and readers never see a half-written tree.
+filesystem* → extract the entry page's title/description/thumbnail metadata →
+atomic `os.rename` swap into `LIVE_ROOT/{hash}` (`_swap_into_place`; the old
+tree is moved aside first and restored on failure) → write the sqlite row →
+spawn a daemon thread to archive. Two consequences a change must not break: a
+malformed re-upload can never destroy the previous good version, and readers
+never see a half-written tree.
 
 ### Two serving modes
 
@@ -173,6 +174,11 @@ static handling (including the 403→404 mapping and dotfile denial).
   folder lacking one (dotfiles excluded). A user-provided `index.html` is
   never touched. A zip whose content sits in a single wrapper subdir is
   flattened one level (`_flatten_single_wrapper`).
+- **Page summaries:** entry HTML is parsed best-effort for `og:title` /
+  `<title>`, standard / Open Graph descriptions, and `og:image` / Twitter card
+  images. Relative image URLs resolve against the preview URL; only HTTP(S)
+  thumbnails are exposed. Missing titles fall back to `topic`, and the three
+  additive `previews` columns are refreshed on every same-name update.
 - **Archive mirrors the update model:** the archive entry path is
   `previews/<YYYY>/<YYYY-MM-DD>__<hash>__<topic>/` keyed on the preview's
   **original** `created_at` + hash + topic (stable for the life of the hash).

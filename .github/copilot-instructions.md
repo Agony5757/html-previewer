@@ -45,10 +45,11 @@ from the same directory (install scripts copy all five `.py` files side by side)
   `status='expired'`, retry pending pushes, sweep stale staging dirs.
 
 **Publish flow (`_handle_publish`)** is the core invariant to preserve: read body →
-extract into a hidden `LIVE_ROOT/.staging/...` dir *on the same filesystem* → atomic
-`os.rename` swap into `LIVE_ROOT/{hash}` (`_swap_into_place`) → write the sqlite row →
-spawn a daemon thread to archive. Consequences a change must not break: a malformed
-re-upload can never destroy the live version, and readers never see a half-written tree.
+extract into a hidden `LIVE_ROOT/.staging/...` dir *on the same filesystem* → extract
+entry-page title/description/thumbnail metadata → atomic `os.rename` swap into
+`LIVE_ROOT/{hash}` (`_swap_into_place`) → write the sqlite row → spawn a daemon thread
+to archive. Consequences a change must not break: a malformed re-upload can never
+destroy the live version, and readers never see a half-written tree.
 
 **Two serving modes:** `PREVIEW_SERVE_STATIC=1` (user/docker installs — the Python
 process serves previews) vs `=0` (system install — nginx serves static files and only

@@ -64,9 +64,10 @@ import struct
 import threading
 import time
 import zipfile
+from html.parser import HTMLParser
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, unquote, urlencode, urlsplit
+from urllib.parse import parse_qs, unquote, urlencode, urljoin, urlsplit
 
 import preview_archive
 import preview_auth as A
@@ -80,6 +81,93 @@ ZIP_MAGIC = b"PK\x03\x04"
 # ---------------------------------------------------------------------------
 def _now() -> int:
     return int(time.time())
+
+
+_SUMMARY_READ_LIMIT = 2 * 1024 * 1024
+_SUMMARY_META_KEYS = {
+    "og:title", "twitter:title", "description", "og:description",
+    "twitter:description", "og:image", "og:image:url", "twitter:image",
+}
+
+
+def _summary_text(value, limit: int) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+class _PageSummaryParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.meta = {}
+        self.title_parts = []
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "title":
+            self._in_title = True
+            return
+        if tag != "meta":
+            return
+        attrs = {key.lower(): value or "" for key, value in attrs}
+        key = (attrs.get("property") or attrs.get("name") or "").strip().lower()
+        if key not in _SUMMARY_META_KEYS:
+            return
+        content = _summary_text(attrs.get("content"), 600)
+        if content and not self.meta.get(key):
+            self.meta[key] = content
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title_parts.append(data)
+
+
+def _page_summary(topic_dir: str, topic: str, base_url: str) -> dict:
+    summary = {"title": topic, "description": "", "thumbnail_url": ""}
+    index_path = os.path.join(topic_dir, "index.html")
+    if not os.path.isfile(index_path):
+        return summary
+    try:
+        with open(index_path, "rb") as f:
+            raw = f.read(_SUMMARY_READ_LIMIT)
+        parser = _PageSummaryParser()
+        parser.feed(raw.decode("utf-8", "replace"))
+        parser.close()
+    except Exception as e:  # noqa: BLE001 - summaries are best-effort
+        print(f"[api] summary error for {topic}: {e}", flush=True)
+        return summary
+
+    summary["title"] = _summary_text(
+        parser.meta.get("og:title")
+        or _summary_text("".join(parser.title_parts), 300)
+        or parser.meta.get("twitter:title")
+        or topic,
+        300,
+    )
+    summary["description"] = (
+        parser.meta.get("og:description")
+        or parser.meta.get("description")
+        or parser.meta.get("twitter:description")
+        or ""
+    )
+    for candidate in (
+        parser.meta.get("og:image"),
+        parser.meta.get("og:image:url"),
+        parser.meta.get("twitter:image"),
+    ):
+        if not candidate:
+            continue
+        try:
+            url = urljoin(base_url, candidate)
+            parts = urlsplit(url)
+        except ValueError:
+            continue
+        if parts.scheme in ("http", "https") and parts.netloc:
+            summary["thumbnail_url"] = url
+            break
+    return summary
 
 
 def _parse_days(raw, default: int):
@@ -837,6 +925,7 @@ class Handler(BaseHTTPRequestHandler):
                 print(f"[api] autoindex error for {h}: {e}", flush=True)
 
         has_index = os.path.exists(os.path.join(stage_topic_dir, "index.html"))
+        summary = _page_summary(stage_topic_dir, topic, C.public_url(h, topic))
         count, size = _dir_stats(stage_root)
 
         final_dir = os.path.join(C.LIVE_ROOT, h)
@@ -861,27 +950,32 @@ class Handler(BaseHTTPRequestHandler):
                 # place (git MODIFIED), not duplicated.
                 conn.execute(
                     """UPDATE previews
-                       SET topic=?, updated_at=?, expires_at=?, days=?,
-                           size_bytes=?, file_count=?, status='live',
-                           archived=0, archive_name=NULL, reclaimed_at=NULL,
-                           client_ip=?
+                       SET topic=?, title=?, description=?, thumbnail_url=?,
+                           updated_at=?, expires_at=?, days=?, size_bytes=?,
+                           file_count=?, status='live', archived=0,
+                           archive_name=NULL, reclaimed_at=NULL, client_ip=?
                        WHERE hash=?""",
-                    (topic, now, expires, days_store, size, count, client_ip, h),
+                    (topic, summary["title"], summary["description"],
+                     summary["thumbnail_url"], now, expires, days_store, size,
+                     count, client_ip, h),
                 )
             else:
                 conn.execute(
                     """INSERT INTO previews
-                       (hash, topic, created_at, updated_at, expires_at, days,
-                        size_bytes, file_count, status, archived, client_ip)
-                       VALUES (?,?,?,?,?,?,?,?, 'live', 0, ?)""",
-                    (h, topic, created, now, expires, days_store, size, count, client_ip),
+                       (hash, topic, title, description, thumbnail_url, created_at,
+                        updated_at, expires_at, days, size_bytes, file_count, status,
+                        archived, client_ip)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?, 'live', 0, ?)""",
+                    (h, topic, summary["title"], summary["description"],
+                     summary["thumbnail_url"], created, now, expires, days_store,
+                     size, count, client_ip),
                 )
             conn.commit()
         finally:
             conn.close()
 
         meta = {
-            "hash": h, "topic": topic,
+            "hash": h, "topic": topic, **summary,
             "created_at": created, "updated_at": now,
             "expires_at": expires, "days": days_store, "ttl_seconds": ttl,
             "size_bytes": size, "file_count": count, "type": ptype,
@@ -899,6 +993,7 @@ class Handler(BaseHTTPRequestHandler):
             "ok": True,
             "hash": h,
             "topic": topic,
+            **summary,
             "url": C.public_url(h, topic),
             "updated": is_update,
             "action": "update" if is_update else "create",

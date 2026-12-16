@@ -125,11 +125,16 @@ td { text-align:left; padding:16px; border-bottom:1px solid var(--line); vertica
 tbody tr:last-child td { border-bottom:0; }
 tbody tr { transition:background .15s; }
 tbody tr:hover { background:#fafafd; }
-.topic { display:flex; align-items:center; gap:10px; min-width:145px; }
-.topic-icon { width:31px; height:31px; border-radius:8px; background:var(--accent-soft);
-  color:var(--accent); display:grid; place-items:center; flex-shrink:0; }
-.topic-icon svg { width:16px; height:16px; }
+.topic { display:flex; align-items:center; gap:12px; min-width:250px; max-width:390px; }
+.topic-icon { position:relative; overflow:hidden; width:64px; height:48px; border-radius:8px;
+  background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; flex-shrink:0; }
+.topic-icon svg { width:18px; height:18px; }
+.topic-thumb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+  background:var(--surface-soft); }
 .topic-text { min-width:0; }
+.description { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; max-width:300px; margin-top:4px; color:var(--muted); font-size:11px;
+  line-height:1.45; overflow-wrap:anywhere; }
 .name { display:block; color:var(--text); font-weight:650; text-decoration:none;
   overflow-wrap:anywhere; }
 a.name:hover { color:var(--accent); }
@@ -420,18 +425,21 @@ function statusBadge(p) { if(p.status==="deleted")return `<span class="badge del
 function renderTable(items,isActive) {
   if(!items.length)return `<div class="empty">${icon("empty")}${t("none")}</div>`;
   const rows=items.map(p=>{
-    const name=isActive?`<a class="name" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.topic)}</a>`:`<span class="name">${esc(p.topic)}</span>`;
+    const title=p.title||p.topic, identity=p.title?`${p.topic} · ${p.hash}`:p.hash;
+    const name=isActive?`<a class="name" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(title)}</a>`:`<span class="name">${esc(title)}</span>`;
+    const thumbnail=p.thumbnail_url?`<img class="topic-thumb" src="${esc(p.thumbnail_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:"";
+    const description=p.description?`<span class="description">${esc(p.description)}</span>`:"";
     const link=isActive?`<div class="link-actions"><a class="button ghost small" href="${esc(p.url)}" target="_blank" rel="noopener" title="${t("open")}" aria-label="${t("open")}">${icon("external")}</a><button class="ghost small copy" data-url="${esc(p.url)}" type="button">${t("copy")}</button></div>`:`<span class="files">${t("expiredW")}</span>`;
     const actions=isActive?`<button class="small" data-act="extend" data-hash="${esc(p.hash)}" type="button">${t("extend")}</button><button class="ghost small danger" data-act="expire" data-hash="${esc(p.hash)}" type="button">${t("expire")}</button>`:`<button class="small" data-act="renew" data-hash="${esc(p.hash)}" type="button">${t("renew")}</button>`;
     const archived=p.archived?`<span class="archive-state">${icon("check")}${t("archived")}</span>`:`<span class="archive-state no">${icon("minus")}${t("notArchived")}</span>`;
-    return `<tr><td><div class="topic"><span class="topic-icon">${icon("file")}</span><div class="topic-text">${name}<span class="hash">${esc(p.hash)}</span></div></div></td><td>${link}</td><td class="hide date">${fmtTime(p.created_at)}</td><td><span class="date">${fmtTime(p.expires_at)}</span>${isActive?`<span class="remaining">${fmtRemaining(p.seconds_remaining)}</span>`:""}</td><td class="hide"><span class="storage">${fmtSize(p.size_bytes)}</span><span class="files">${esc(p.file_count)} ${t("files")}</span></td><td class="hide">${archived}</td>${isActive?"":`<td>${statusBadge(p)}</td>`}<td class="actions">${actions}</td></tr>`;
+    return `<tr><td><div class="topic"><span class="topic-icon">${icon("file")}${thumbnail}</span><div class="topic-text">${name}${description}<span class="hash">${esc(identity)}</span></div></div></td><td>${link}</td><td class="hide date">${fmtTime(p.created_at)}</td><td><span class="date">${fmtTime(p.expires_at)}</span>${isActive?`<span class="remaining">${fmtRemaining(p.seconds_remaining)}</span>`:""}</td><td class="hide"><span class="storage">${fmtSize(p.size_bytes)}</span><span class="files">${esc(p.file_count)} ${t("files")}</span></td><td class="hide">${archived}</td>${isActive?"":`<td>${statusBadge(p)}</td>`}<td class="actions">${actions}</td></tr>`;
   }).join("");
   return `<table><thead><tr><th>${t("cName")}</th><th>${t("cLink")}</th><th class="hide">${t("cCreated")}</th><th>${t("cExpires")}</th><th class="hide">${t("cSize")}</th><th class="hide">${t("cArch")}</th>${isActive?"":`<th>${t("cStatus")}</th>`}<th>${t("cActions")}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 function render() {
   if(!lastItems)return;
   const query=$("search").value.trim().toLowerCase();
-  const matches=p=>!query||`${p.topic} ${p.hash}`.toLowerCase().includes(query);
+  const matches=p=>!query||`${p.topic} ${p.title||""} ${p.description||""} ${p.hash}`.toLowerCase().includes(query);
   const allActive=lastItems.filter(p=>p.status==="live"&&!p.expired);
   const allExpired=lastItems.filter(p=>!(p.status==="live"&&!p.expired));
   const active=allActive.filter(matches).sort((a,b)=>a.expires_at-b.expires_at);
