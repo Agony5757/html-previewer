@@ -116,6 +116,44 @@ class EndToEndTests(unittest.TestCase):
     def test_health(self):
         self.assertIs(self.client.health()["ok"], True)
 
+    def test_cache_control_on_every_response(self):
+        def check(response):
+            self.assertEqual(response.headers.get_all("Cache-Control"),
+                             ["no-cache"])
+
+        with urllib.request.urlopen(f"{self.base}/_api/health", timeout=10) as r:
+            check(r)
+        with urllib.request.urlopen(
+                urllib.request.Request(f"{self.base}/_api/health", method="HEAD"),
+                timeout=10) as r:
+            check(r)
+
+        admin = Path(self.tmp.name) / "live" / "index.html"
+        admin.write_text("<h1>admin</h1>", encoding="utf-8")
+        with urllib.request.urlopen(f"{self.base}/", timeout=10) as r:
+            check(r)
+
+        topic = self._unique("cache")
+        res = self.client.publish(self._site(topic), topic=topic)
+        with urllib.request.urlopen(res["url"], timeout=10) as r:
+            check(r)
+        with urllib.request.urlopen(
+                urllib.request.Request(res["url"], method="HEAD"), timeout=10) as r:
+            check(r)
+
+        checks = (
+            (f"{self.base}/missing", "GET", 404),
+            (f"{self.base}/_api/list", "GET", 401),
+            (f"{self.base}/_api/health", "PATCH", 501),
+        )
+        for url, method, expected in checks:
+            request = urllib.request.Request(url, method=method)
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                urllib.request.urlopen(request, timeout=10)
+            self.assertEqual(cm.exception.code, expected)
+            check(cm.exception)
+            cm.exception.close()
+
     def test_publish_folder_fetch_and_relative_links(self):
         topic = self._unique("site")
         res = self.client.publish(self._site(topic), topic=topic, expiry="14")

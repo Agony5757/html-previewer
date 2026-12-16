@@ -335,6 +335,11 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "preview/1.0"
 
     # ---- response helpers ----
+    def end_headers(self) -> None:
+        """Require revalidation so same-name updates and expiry stay visible."""
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def _json(self, code: int, payload: dict) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
@@ -454,7 +459,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(size))
-        self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         if head:
             return
